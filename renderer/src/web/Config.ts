@@ -91,7 +91,24 @@ export async function initConfig() {
     // )
   }
 
-  updateConfig(upgradeConfig(config));
+  updateConfig(upgradeConfigSafe(config));
+}
+
+/**
+ * Migration must never fail the overlay boot: on a throw (config so broken
+ * that a migration step crashes) fall back to a fresh default config, with
+ * the incident logged (see config-system spec).
+ */
+export function upgradeConfigSafe(config: Config): Config {
+  try {
+    return upgradeConfig(config);
+  } catch (err) {
+    console.error(
+      "[Config] config migration failed, falling back to defaults:",
+      err,
+    );
+    return defaultConfig();
+  }
 }
 
 export function poeWebApi() {
@@ -246,22 +263,30 @@ export function upgradeConfig(_config: Config): Config {
     widgets: Array<Record<string, any>>;
   };
 
+  // migration must not throw on unusual configs: each widget-targeted step
+  // applies only when its target widget is present (see config-system spec)
   if (config.configVersion < 3) {
-    config.widgets.find((w) => w.wmType === "menu")!.alwaysShow = false;
+    const menu = config.widgets.find((w) => w.wmType === "menu");
+    if (menu) {
+      menu.alwaysShow = false;
+    }
 
     config.configVersion = 3;
   }
 
   if (config.configVersion < 4) {
-    config.widgets.find(
-      (w) => w.wmType === "price-check",
-    )!.chaosPriceThreshold = 0.05;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.chaosPriceThreshold = 0.05;
+    }
 
-    const mapCheck = config.widgets.find((w) => w.wmType === "map-check")!;
-    (mapCheck as any).selectedStats.forEach((e: any) => {
-      e.matcher = e.matchRef;
-      e.matchRef = undefined;
-    });
+    const mapCheck = config.widgets.find((w) => w.wmType === "map-check");
+    if (mapCheck) {
+      (mapCheck as any).selectedStats?.forEach((e: any) => {
+        e.matcher = e.matchRef;
+        e.matchRef = undefined;
+      });
+    }
 
     config.configVersion = 4;
   }
@@ -275,19 +300,22 @@ export function upgradeConfig(_config: Config): Config {
   }
 
   if (config.configVersion < 6) {
-    config.widgets.find((w) => w.wmType === "price-check")!.showRateLimitState =
-      (config as any).logLevel === "debug";
-    config.widgets.find((w) => w.wmType === "price-check")!.apiLatencySeconds =
-      2;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.showRateLimitState = (config as any).logLevel === "debug";
+      priceCheck.apiLatencySeconds = 2;
+    }
 
     config.configVersion = 6;
   }
 
   if (config.configVersion < 7) {
-    const mapCheck = config.widgets.find((w) => w.wmType === "map-check")!;
-    mapCheck.wmType = "item-check";
-    mapCheck.maps = { selectedStats: mapCheck.selectedStats };
-    mapCheck.selectedStats = undefined;
+    const mapCheck = config.widgets.find((w) => w.wmType === "map-check");
+    if (mapCheck) {
+      mapCheck.wmType = "item-check";
+      mapCheck.maps = { selectedStats: mapCheck.selectedStats };
+      mapCheck.selectedStats = undefined;
+    }
     (config as any).itemCheckKey = (config as any).mapCheckKey || null;
     (config as any).mapCheckKey = undefined;
 
@@ -295,37 +323,34 @@ export function upgradeConfig(_config: Config): Config {
   }
 
   if (config.configVersion < 8) {
-    const itemCheck = config.widgets.find((w) => w.wmType === "item-check")!;
-    (itemCheck as ItemCheckWidget).maps.showNewStats = false;
-    itemCheck.maps.selectedStats = (
-      itemCheck as ItemCheckWidget
-    ).maps.selectedStats.map((entry) => ({
-      matcher: entry.matcher,
-      decision: (entry as any).valueDanger
-        ? "danger"
-        : (entry as any).valueWarning
-          ? "warning"
-          : (entry as any).valueDesirable
-            ? "desirable"
-            : "seen",
-    }));
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check");
+    if (itemCheck) {
+      (itemCheck as ItemCheckWidget).maps.showNewStats = false;
+      itemCheck.maps.selectedStats = (
+        itemCheck as ItemCheckWidget
+      ).maps.selectedStats?.map((entry) => ({
+        matcher: entry.matcher,
+        decision: (entry as any).valueDanger
+          ? "danger"
+          : (entry as any).valueWarning
+            ? "warning"
+            : (entry as any).valueDesirable
+              ? "desirable"
+              : "seen",
+      }));
+    }
 
     config.configVersion = 8;
   }
 
   if (config.configVersion < 9) {
-    config.widgets.find((w) => w.wmType === "price-check")!.collapseListings =
-      "api";
-
-    config.widgets.find((w) => w.wmType === "price-check")!.smartInitialSearch =
-      true;
-    config.widgets.find(
-      (w) => w.wmType === "price-check",
-    )!.lockedInitialSearch = true;
-
-    config.widgets.find(
-      (w) => w.wmType === "price-check",
-    )!.activateStockFilter = false;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.collapseListings = "api";
+      priceCheck.smartInitialSearch = true;
+      priceCheck.lockedInitialSearch = true;
+      priceCheck.activateStockFilter = false;
+    }
 
     config.configVersion = 9;
   }
@@ -336,25 +361,28 @@ export function upgradeConfig(_config: Config): Config {
       wmId: Math.max(0, ...config.widgets.map((_) => _.wmId)) + 1,
     });
 
-    const priceCheck = config.widgets.find((w) => w.wmType === "price-check")!;
-    priceCheck.hotkey = (config as any).priceCheckKey;
-    priceCheck.hotkeyHold = (config as any).priceCheckKeyHold;
-    priceCheck.hotkeyLocked = (config as any).priceCheckLocked;
-    priceCheck.showSeller = (config as any).showSeller;
-    priceCheck.searchStatRange = (config as any).searchStatRange;
-    priceCheck.showCursor = (config as any).priceCheckShowCursor;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.hotkey = (config as any).priceCheckKey;
+      priceCheck.hotkeyHold = (config as any).priceCheckKeyHold;
+      priceCheck.hotkeyLocked = (config as any).priceCheckLocked;
+      priceCheck.showSeller = (config as any).showSeller;
+      priceCheck.searchStatRange = (config as any).searchStatRange;
+      priceCheck.showCursor = (config as any).priceCheckShowCursor;
 
-    if (priceCheck.chaosPriceThreshold === 0.05) {
-      priceCheck.chaosPriceThreshold = 0;
+      if (priceCheck.chaosPriceThreshold === 0.05) {
+        priceCheck.chaosPriceThreshold = 0;
+      }
     }
 
     config.configVersion = 10;
   }
 
   if (config.configVersion < 11) {
-    config.widgets.find(
-      (w) => w.wmType === "price-check",
-    )!.requestPricePrediction = false;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.requestPricePrediction = false;
+    }
 
     config.configVersion = 11;
   }
@@ -384,13 +412,15 @@ export function upgradeConfig(_config: Config): Config {
   }
 
   if (config.configVersion < 14) {
-    const itemCheck = config.widgets.find(
-      (w) => w.wmType === "item-check",
-    ) as ItemCheckWidget;
-    itemCheck.wikiKey = (config as any).wikiKey;
-    itemCheck.poedbKey = null;
-    itemCheck.craftOfExileKey = (config as any).craftOfExileKey;
-    itemCheck.stashSearchKey = null;
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
+      | ItemCheckWidget
+      | undefined;
+    if (itemCheck) {
+      itemCheck.wikiKey = (config as any).wikiKey;
+      itemCheck.poedbKey = null;
+      itemCheck.craftOfExileKey = (config as any).craftOfExileKey;
+      itemCheck.stashSearchKey = null;
+    }
 
     config.configVersion = 14;
   }
@@ -398,38 +428,44 @@ export function upgradeConfig(_config: Config): Config {
   if (config.configVersion < 15) {
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget;
-    priceCheck.builtinBrowser = false;
+    ) as widget.PriceCheckWidget | undefined;
+    if (priceCheck) {
+      priceCheck.builtinBrowser = false;
+    }
 
-    const itemCheck = config.widgets.find(
-      (w) => w.wmType === "item-check",
-    ) as ItemCheckWidget;
-    itemCheck.maps.profile = 1;
-    for (const stat of itemCheck.maps.selectedStats) {
-      const p1decision =
-        stat.decision === "danger"
-          ? "d"
-          : stat.decision === "warning"
-            ? "w"
-            : stat.decision === "desirable"
-              ? "g"
-              : "s";
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
+      | ItemCheckWidget
+      | undefined;
+    if (itemCheck) {
+      itemCheck.maps.profile = 1;
+      for (const stat of itemCheck.maps.selectedStats ?? []) {
+        const p1decision =
+          stat.decision === "danger"
+            ? "d"
+            : stat.decision === "warning"
+              ? "w"
+              : stat.decision === "desirable"
+                ? "g"
+                : "s";
 
-      stat.decision = `${p1decision}--`;
+        stat.decision = `${p1decision}--`;
+      }
     }
 
     config.configVersion = 15;
   }
 
   if (config.configVersion < 16) {
-    const itemCheck = config.widgets.find(
-      (w) => w.wmType === "item-check",
-    ) as ItemCheckWidget;
-    itemCheck.hotkey = (config as any).itemCheckKey;
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
+      | ItemCheckWidget
+      | undefined;
+    if (itemCheck) {
+      itemCheck.hotkey = (config as any).itemCheckKey;
 
-    if (itemCheck.maps.profile === undefined) {
-      itemCheck.maps.profile = 1;
-      itemCheck.maps.selectedStats = [];
+      if (itemCheck.maps.profile === undefined) {
+        itemCheck.maps.profile = 1;
+        itemCheck.maps.selectedStats = [];
+      }
     }
 
     config.configVersion = 16;
@@ -448,14 +484,18 @@ export function upgradeConfig(_config: Config): Config {
   }
 
   if (config.configVersion < 19) {
-    config.widgets.find((w) => w.wmType === "price-check")!.defaultAllSelected =
-      false;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.defaultAllSelected = false;
+    }
     config.configVersion = 19;
   }
 
   if (config.configVersion < 21) {
-    config.widgets.find((w) => w.wmType === "price-check")!.itemHoverTooltip =
-      "keybind";
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.itemHoverTooltip = "keybind";
+    }
 
     config.alphas = [];
 
@@ -464,8 +504,8 @@ export function upgradeConfig(_config: Config): Config {
 
   const priceCheck = config.widgets.find(
     (w) => w.wmType === "price-check",
-  ) as widget.PriceCheckWidget;
-  if (priceCheck.rememberCurrency === undefined) {
+  ) as widget.PriceCheckWidget | undefined;
+  if (priceCheck && priceCheck.rememberCurrency === undefined) {
     priceCheck.rememberCurrency = false;
   }
 
@@ -481,9 +521,10 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 22) {
     // NOTE: v0.7.0
-    config.widgets.find(
-      (w) => w.wmType === "price-check",
-    )!.autoFillEmptyRuneSockets = false;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.autoFillEmptyRuneSockets = false;
+    }
 
     config.tipsFrequency = TipsFrequency.Normal;
 
@@ -492,6 +533,7 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 23) {
     for (const widget of config.widgets) {
+      widget.wmFlags ??= [];
       for (let i = 0; i < widget.wmFlags.length; ++i) {
         if (widget.wmFlags[i] === "skip-menu") {
           widget.wmFlags[i] = "menu::skip";
@@ -504,14 +546,14 @@ export function upgradeConfig(_config: Config): Config {
       }
     }
 
-    const itemSearch = config.widgets.find(
-      (w) => w.wmType === "item-search",
-    ) as widget.Widget;
-    itemSearch.wmTitle = "{icon=fa-search}";
-    const settings = config.widgets.find(
-      (w) => w.wmType === "settings",
-    ) as widget.Widget;
-    settings.wmTitle = "{icon=fa-cog}";
+    const itemSearch = config.widgets.find((w) => w.wmType === "item-search");
+    if (itemSearch) {
+      itemSearch.wmTitle = "{icon=fa-search}";
+    }
+    const settings = config.widgets.find((w) => w.wmType === "settings");
+    if (settings) {
+      settings.wmTitle = "{icon=fa-cog}";
+    }
 
     // make sure icon for settings comes first in the widget menu
     config.widgets.sort((a, b) => {
@@ -524,16 +566,19 @@ export function upgradeConfig(_config: Config): Config {
   }
   if (config.configVersion < 24) {
     // NOTE: v0.8.0
-    config.widgets.find((w) => w.wmType === "price-check")!.alwaysShowTier =
-      false;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.alwaysShowTier = false;
+    }
 
     config.configVersion = 24;
   }
   if (config.configVersion < 25) {
     // NOTE: v0.9.0 || poe0.2.0
-    config.widgets.find(
-      (w) => w.wmType === "price-check",
-    )!.openItemEditorAbove = false;
+    const priceCheck = config.widgets.find((w) => w.wmType === "price-check");
+    if (priceCheck) {
+      priceCheck.openItemEditorAbove = false;
+    }
 
     config.configVersion = 25;
   }
@@ -550,43 +595,50 @@ export function upgradeConfig(_config: Config): Config {
   if (config.configVersion < 27) {
     // NOTE: v0.12.4 || poe0.3.0c
 
-    const itemCheck = config.widgets.find(
-      (w) => w.wmType === "item-check",
-    ) as ItemCheckWidget;
-    itemCheck.samePricedKey = null;
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
+      | ItemCheckWidget
+      | undefined;
+    if (itemCheck) {
+      itemCheck.samePricedKey = null;
+    }
 
     config.configVersion = 27;
   }
   if (config.configVersion < 28) {
     // NOTE: v0.12.7 || poe0.3.0c
 
-    const itemCheck = config.widgets.find(
-      (w) => w.wmType === "item-check",
-    ) as ItemCheckWidget;
-    itemCheck.samePricedType = "both";
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
+      | ItemCheckWidget
+      | undefined;
+    if (itemCheck) {
+      itemCheck.samePricedType = "both";
+    }
 
     config.configVersion = 28;
   }
   if (config.configVersion < 29) {
     // NOTE: v0.13.0 || poe0.4.0
-    const itemSearchId: number = config.widgets.find(
-      (w) => w.wmType === "item-search",
-    )!.wmId;
-    // splicing to insert after the item-search widget, for positioning on the main overlay
-    config.widgets.splice(itemSearchId, 0, {
-      ...defaultConfig().widgets.find(
-        (w) => w.wmType === "experience-tracker",
-      )!,
-      wmId: Math.max(0, ...config.widgets.map((_) => _.wmId)) + 1,
-    });
+    const itemSearch = config.widgets.find((w) => w.wmType === "item-search");
+    if (itemSearch) {
+      const itemSearchId: number = itemSearch.wmId;
+      // splicing to insert after the item-search widget, for positioning on the main overlay
+      config.widgets.splice(itemSearchId, 0, {
+        ...defaultConfig().widgets.find(
+          (w) => w.wmType === "experience-tracker",
+        )!,
+        wmId: Math.max(0, ...config.widgets.map((_) => _.wmId)) + 1,
+      });
+    }
 
     config.tipsFrequency = TipsFrequency.Never;
 
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget;
-    priceCheck.coreCurrency = "exalted";
-    priceCheck.currencyVolume = "both";
+    ) as widget.PriceCheckWidget | undefined;
+    if (priceCheck) {
+      priceCheck.coreCurrency = "exalted";
+      priceCheck.currencyVolume = "both";
+    }
 
     config.readClientLog = false; // default to false, opt-in only
 
@@ -595,14 +647,15 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 30) {
     // NOTE: v0.14.0 || poe0.4.0d
-    const itemSearchId: number = config.widgets.find(
-      (w) => w.wmType === "item-search",
-    )!.wmId;
-    // splicing to insert after the item-search widget, for positioning on the main overlay
-    config.widgets.splice(itemSearchId, 0, {
-      ...defaultConfig().widgets.find((w) => w.wmType === "library")!,
-      wmId: Math.max(0, ...config.widgets.map((_) => _.wmId)) + 1,
-    });
+    const itemSearch = config.widgets.find((w) => w.wmType === "item-search");
+    if (itemSearch) {
+      const itemSearchId: number = itemSearch.wmId;
+      // splicing to insert after the item-search widget, for positioning on the main overlay
+      config.widgets.splice(itemSearchId, 0, {
+        ...defaultConfig().widgets.find((w) => w.wmType === "library")!,
+        wmId: Math.max(0, ...config.widgets.map((_) => _.wmId)) + 1,
+      });
+    }
 
     config.configVersion = 30;
   }
@@ -611,8 +664,10 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: v0.15.0 || poe0.4.0k
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget;
-    priceCheck.rememberListingType = false;
+    ) as widget.PriceCheckWidget | undefined;
+    if (priceCheck) {
+      priceCheck.rememberListingType = false;
+    }
 
     config.configVersion = 31;
   }
@@ -621,8 +676,10 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: v0.15.0 || poe0.5.1
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget;
-    priceCheck.initialDelay = 48;
+    ) as widget.PriceCheckWidget | undefined;
+    if (priceCheck) {
+      priceCheck.initialDelay = 48;
+    }
 
     config.configVersion = 32;
   }
@@ -631,9 +688,11 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: v0.15.6 || poe0.5.2
     const libraryWidget = config.widgets.find(
       (w) => w.wmType === "library",
-    ) as LibraryWidget;
-    libraryWidget.selectedProfile = "chaos";
-    libraryWidget.profiles.chaos!.modOpts.generation = true;
+    ) as LibraryWidget | undefined;
+    if (libraryWidget) {
+      libraryWidget.selectedProfile = "chaos";
+      libraryWidget.profiles.chaos!.modOpts.generation = true;
+    }
 
     // why is this one higher?
     config.configVersion = 34;
@@ -643,8 +702,10 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: v0.16.0 || poe0.5.5
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget;
-    priceCheck.savedAugments = {};
+    ) as widget.PriceCheckWidget | undefined;
+    if (priceCheck) {
+      priceCheck.savedAugments = {};
+    }
 
     config.hideOverlayOnBlur = false;
 
@@ -669,8 +730,10 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: fork: rarity-aware search (price-check-rarity-filter)
     const priceCheck = config.widgets.find(
       (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget;
-    priceCheck.rarityFilter = "match";
+    ) as widget.PriceCheckWidget | undefined;
+    if (priceCheck) {
+      priceCheck.rarityFilter = "match";
+    }
 
     config.configVersion = 38;
   }

@@ -64,8 +64,13 @@ export type UpdateInfo =
       version: string;
     }
   | {
-      state: "update-not-available" | "error";
+      state: "update-not-available";
       checkedAt: number;
+    }
+  | {
+      state: "error";
+      checkedAt: number;
+      message?: string;
     };
 
 export interface HostState {
@@ -101,7 +106,8 @@ export type IpcEvent =
   | IpcConfigChanged
   | IpcUserAction
   | IpcWriteToFile
-  | IpcReparseLog;
+  | IpcReparseLog
+  | IpcClientLog;
 
 export type IpcEventPayload<
   Name extends IpcEvent["name"],
@@ -203,6 +209,7 @@ type IpcInjectionAvailability = Event<
     kind: "libuiohook" | "ydotool";
     available: boolean;
     stashScrollSupported: boolean;
+    altHideSupported: boolean;
   }
 >;
 
@@ -250,6 +257,16 @@ type IpcGamepadCapture = Event<
 >;
 
 type IpcReparseLog = Event<"CLIENT->MAIN::re-parse-log">;
+
+// renderer-side diagnostics (e.g. dataset validation) appended to the host
+// log so they land in copied logs and the overlay log widget
+type IpcClientLog = Event<
+  "CLIENT->MAIN::client-log",
+  {
+    level: "debug" | "info" | "warn" | "error";
+    message: string;
+  }
+>;
 
 type IpcUpdaterState = Event<"MAIN->CLIENT::updater-state", UpdateInfo>;
 

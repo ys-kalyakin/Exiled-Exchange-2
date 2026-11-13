@@ -1,5 +1,6 @@
 import { autoUpdater } from "electron-updater";
 import type { ServerEvents } from "./server";
+import type { Logger } from "./RemoteLogger";
 import type { UpdateInfo } from "../../ipc/types";
 
 export class AppUpdater {
@@ -23,14 +24,25 @@ export class AppUpdater {
     });
   }
 
-  constructor(private server: ServerEvents) {
+  constructor(
+    private server: ServerEvents,
+    private logger: Logger,
+  ) {
     setInterval(this.check, 16 * 60 * 60 * 1000);
 
     this.server.onEventAnyClient("CLIENT->MAIN::user-action", ({ action }) => {
       if (action === "check-for-update") {
         this.check();
       } else if (action === "update-and-restart") {
-        autoUpdater.quitAndInstall(false);
+        // quit-and-install without a downloaded update would quit the app
+        // and lose the update entirely
+        if (this.info.state === "update-downloaded") {
+          autoUpdater.quitAndInstall(false);
+        } else {
+          this.logger.write(
+            `info [AppUpdater] update-and-restart ignored: no downloaded update (state: ${this.info.state})`,
+          );
+        }
       }
     });
 
@@ -57,8 +69,10 @@ export class AppUpdater {
     autoUpdater.on("update-not-available", () => {
       this.info = { state: "update-not-available", checkedAt: Date.now() };
     });
-    autoUpdater.on("error", () => {
-      this.info = { state: "error", checkedAt: Date.now() };
+    autoUpdater.on("error", (err: Error) => {
+      // the cause must reach the host log and the renderer settings UI
+      this.logger.write(`error [AppUpdater] ${err.message}`);
+      this.info = { state: "error", checkedAt: Date.now(), message: err.message };
     });
     autoUpdater.on("update-downloaded", (info: { version: string }) => {
       this.info = { state: "update-downloaded", version: info.version };

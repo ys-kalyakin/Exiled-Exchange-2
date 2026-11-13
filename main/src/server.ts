@@ -1,4 +1,4 @@
-import { WebSocketServer, type WebSocket } from "ws";
+import { WebSocketServer, WebSocket } from "ws";
 import { type AddressInfo } from "net";
 import { createServer } from "http";
 import { EventEmitter } from "events";
@@ -26,7 +26,30 @@ if (!process.env.VITE_DEV_SERVER_URL) {
     )
       return;
 
-    const filePath = req.url === "/" ? "/index.html" : req.url!;
+    // only serve files inside the packaged renderer assets root: decode,
+    // normalize and resolve against the root, so traversal attempts
+    // ("..", absolute paths, encoded separators) get a 404
+    const assetsRoot = path.resolve(__dirname);
+    let decodedUrl: string;
+    try {
+      decodedUrl = decodeURIComponent(
+        (req.url === "/" ? "/index.html" : req.url!).split("?")[0],
+      );
+    } catch {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    // join first (URL paths start with "/" and path.resolve would treat
+    // them as filesystem-absolute), then resolve + prefix-check
+    const filePath = path.resolve(
+      path.join(assetsRoot, path.normalize(decodedUrl)),
+    );
+    if (!filePath.startsWith(assetsRoot + path.sep)) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
     switch (path.extname(filePath)) {
       case ".html":
         res.setHeader("content-type", "text/html");
@@ -42,11 +65,23 @@ if (!process.env.VITE_DEV_SERVER_URL) {
         break;
     }
 
-    fs.createReadStream(path.join(__dirname, filePath)).pipe(res);
+    const stream = fs.createReadStream(filePath);
+    stream.on("error", () => {
+      if (res.headersSent) {
+        res.destroy();
+      } else {
+        res.statusCode = 404;
+        res.end();
+      }
+    });
+    stream.pipe(res);
   });
 }
 
 const evBus = new EventEmitter();
+// set in startServer, used for log lines that must not throw when no client
+// is connected
+let hostLogger: Logger | undefined;
 
 export function onEventAnyClient<Name extends IpcEvent["name"]>(
   name: Name,
@@ -65,6 +100,12 @@ export function sendEventTo(
       client.send(msg);
     }
   } else {
+    if (!lastActiveClient || lastActiveClient.readyState !== WebSocket.OPEN) {
+      hostLogger?.write(
+        "debug [server] no connected client, dropping send to last-active",
+      );
+      return;
+    }
     lastActiveClient.send(msg);
   }
 }
@@ -91,13 +132,37 @@ export async function startServer(
   appUpdater: AppUpdater,
   logger: Logger,
 ): Promise<number> {
+  hostLogger = logger;
   const configStore = new ConfigStore(eventPipe);
+
+  // renderer-side diagnostics (dataset validation, etc.) land in the host
+  // log, which is copied by users in bug reports and shown in the overlay
+  // log widget
+  eventPipe.onEventAnyClient("CLIENT->MAIN::client-log", (e) => {
+    logger.write(`${e.level} [client-log] ${e.message}`);
+  });
 
   websocketServer.on("connection", (socket) => {
     lastActiveClient = socket;
     socket.on("message", (bytes) => {
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string
-      const event = JSON.parse(bytes.toString("utf-8")) as IpcEvent;
+      let event: IpcEvent;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string
+        event = JSON.parse(bytes.toString("utf-8")) as IpcEvent;
+      } catch (err) {
+        hostLogger?.write(
+          `debug [server] dropped malformed WebSocket frame: ${
+            err instanceof Error ? err.message : err
+          }`,
+        );
+        return;
+      }
+      if (typeof event?.name !== "string" || !event.name.includes("->")) {
+        hostLogger?.write(
+          "debug [server] dropped WebSocket frame with invalid event name",
+        );
+        return;
+      }
       if (event.name === "CLIENT->MAIN::used-recently") {
         lastActiveClient = socket;
       }

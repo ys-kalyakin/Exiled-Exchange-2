@@ -28,6 +28,13 @@
       <i class="fas fa-info-circle"></i>
       {{ t("settings.stash_scroll_unavailable") }}
     </div>
+    <div
+      v-if="altHideUnsupported"
+      class="mb-8 bg-gray-700 rounded px-2 py-1 leading-none"
+    >
+      <i class="fas fa-info-circle"></i>
+      {{ t("settings.alt_hide_unavailable") }}
+    </div>
   </div>
 </template>
 
@@ -56,8 +63,10 @@ import HotkeysGeneric, { HotkeySchema } from "../settings/HotkeysGeneric.vue";
 const props = defineProps(configProp());
 
 const stashScrollUnsupported = shallowRef(false);
+const altHideUnsupported = shallowRef(false);
 Host.onEvent("MAIN->CLIENT::injection-availability", (e) => {
   stashScrollUnsupported.value = !e.stashScrollSupported;
+  altHideUnsupported.value = !e.altHideSupported;
 });
 
 const hotkeys = computed<HotkeySchema[]>(() => {

@@ -51,3 +51,10 @@ On Linux the app SHALL select the Electron platform switches and the windowing b
 #### Scenario: Launch on Linux with Wayland
 - **WHEN** the app starts on Linux in a Wayland session
 - **THEN** Electron runs on the Wayland platform and overlay attachment is driven by the Wayland backend instead of `electron-overlay-window`
+
+### Requirement: Alt-hold overlay hiding
+While the native input hook runs, holding Alt SHALL hide the overlay after a short delay, and releasing Alt (or moving the mouse without Alt held) SHALL show it again, independently of the hide-on-focus-blur setting.
+
+#### Scenario: Alt held in game
+- **WHEN** the user holds Alt while the overlay is visible
+- **THEN** the overlay hides after a short delay and reappears when Alt is released

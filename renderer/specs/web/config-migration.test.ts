@@ -9,7 +9,7 @@ vi.mock("@/web/overlay/widget-registry.js", () => ({
   registry: { widgets: [] as Array<{ widget: { type: string } }> },
 }));
 
-import { defaultConfig, upgradeConfig } from "@/web/Config";
+import { defaultConfig, upgradeConfig, upgradeConfigSafe } from "@/web/Config";
 import type { Config } from "@/web/Config";
 
 function configWithRemovedWidgets(): Config {
@@ -70,5 +70,51 @@ describe("Config migration v39 (removed PoE1-only widgets)", () => {
         (w) => w.wmType === "delve-grid" || w.wmType === "image-strip",
       ),
     ).toBe(false);
+  });
+});
+
+describe("Config migration robustness (missing widgets / malformed config)", () => {
+  function configWithWidgetsOnly(wmTypes: string[]): Config {
+    const config = defaultConfig();
+    config.configVersion = 2;
+    config.widgets = wmTypes.map((wmType, i) => ({
+      wmId: i + 1,
+      wmType,
+      wmTitle: "",
+      wmWants: "hide",
+      wmZorder: null,
+      wmFlags: [],
+    })) as Config["widgets"];
+    return config;
+  }
+
+  it("skips widget-targeted rungs when the target widget is absent", () => {
+    // a config that only carries the menu widget: every price-check,
+    // item-check, item-search and library rung must be skipped silently
+    const config = configWithWidgetsOnly(["menu"]);
+
+    let migrated: Config | undefined;
+    expect(() => {
+      migrated = upgradeConfig(config);
+    }).not.toThrow();
+    expect(migrated!.configVersion).toBe(39);
+    expect(migrated!.widgets.some((w) => w.wmType === "menu")).toBe(true);
+  });
+
+  it("falls back to defaults when migration throws on a malformed config", () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const malformed = {
+        configVersion: 2,
+        widgets: null,
+      } as unknown as Config;
+
+      const result = upgradeConfigSafe(malformed);
+
+      expect(result).toEqual(defaultConfig());
+      expect(errSpy).toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

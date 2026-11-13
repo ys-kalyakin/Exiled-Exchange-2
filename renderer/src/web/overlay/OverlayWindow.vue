@@ -46,6 +46,20 @@
       {{ t("injection_unavailable") }}
     </div>
     <div
+      v-if="datasetValidationFailed"
+      class="widget-default-style p-6 bg-red-600 mx-auto text-center text-base mt-6"
+      style="
+        min-width: 30rem;
+        z-index: 998;
+        width: fit-content;
+        position: absolute;
+        left: 0;
+        right: 0;
+      "
+    >
+      {{ t("dataset_validation_failed") }}
+    </div>
+    <div
       v-if="showEditingNotification"
       class="widget-default-style p-6 bg-blue-600 mx-auto text-center text-base mt-6"
       style="
@@ -87,6 +101,7 @@ import { Widget, WidgetManager } from "./interfaces";
 import { registry } from "./widget-registry.js";
 import { useGamepadNavigation } from "./gamepad/navigation";
 import { AppConfig, saveConfig, pushHostConfig } from "@/web/Config";
+import { datasetValidationFailure } from "@/assets/data";
 import LoadingAnimation from "./LoadingAnimation.vue";
 // ---
 import { usePoeninja } from "@/web/background/Prices";
@@ -170,6 +185,9 @@ export default defineComponent({
     Host.onEvent("MAIN->CLIENT::injection-availability", (e) => {
       injectionUnavailable.value = e.kind === "ydotool" && !e.available;
     });
+    const datasetValidationFailed = computed(
+      () => datasetValidationFailure.value !== null,
+    );
 
     const lineQueue: string[] = [];
     let processing = false;
@@ -193,6 +211,15 @@ export default defineComponent({
           payload: { isOverlay: Host.isElectron },
         });
         pushHostConfig();
+        // the host log is what users attach to bug reports; dataset
+        // validation ran before the WebSocket was up, so report it here
+        const failure = datasetValidationFailure.value;
+        if (failure !== null) {
+          Host.sendEvent({
+            name: "CLIENT->MAIN::client-log",
+            payload: { level: "error", message: `[data] ${failure}` },
+          });
+        }
       });
     });
 
@@ -416,6 +443,7 @@ export default defineComponent({
     return {
       t,
       injectionUnavailable,
+      datasetValidationFailed,
       poePanelWidth,
       overlayBackground,
       widgets: computed(() => AppConfig().widgets),

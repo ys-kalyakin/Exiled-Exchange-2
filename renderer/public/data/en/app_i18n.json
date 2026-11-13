@@ -388,6 +388,7 @@
     "hide_overlay_on_blur": "Fully hide overlay when it loses focus instead of making it transparent.",
     "hide_overlay_on_blur_hint": "This may gain performance improvements on some systems, but may induce flickering.",
     "stash_scroll_unavailable": "Stash scrolling with Ctrl + MouseWheel is not available on Wayland (no global input capture).",
+    "alt_hide_unavailable": "Hiding the overlay by holding Alt is not available on Wayland (no global input capture).",
     "gamepad": {
       "title": "Gamepad",
       "navigation_enabled": "Gamepad navigation",
@@ -539,5 +540,6 @@
     "confirm": "Confirm",
     "clear": "Clear Saved"
   },
-  "injection_unavailable": "Input injection helper (ydotool) is not running - Copy Item, Paste-in-Chat and Stash Search are disabled. Install the ydotool package and start ydotoold to enable them."
+  "injection_unavailable": "Input injection helper (ydotool) is not running - Copy Item, Paste-in-Chat and Stash Search are disabled. Install the ydotool package and start ydotoold to enable them.",
+  "dataset_validation_failed": "Dataset validation failed - the shipped data files are inconsistent and some results may be wrong. The details were written to the log; please report this bug (About tab)."
 }

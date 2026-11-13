@@ -1,4 +1,5 @@
 import fnv1a from "@sindresorhus/fnv1a";
+import { shallowRef } from "vue";
 import type {
   BaseType,
   DropEntry,
@@ -278,6 +279,10 @@ async function loadStats(language: string) {
 
 // assertion, to avoid regressions in stats.ndjson
 const DELAYED_STAT_VALIDATION = new Set<string>();
+// set when delayed stat validation fails during init(); the overlay shows a
+// banner and reports the missing references to the host log (data-pipeline
+// spec: dataset releases must be diagnosable by users and maintainers)
+export const datasetValidationFailure = shallowRef<string | null>(null);
 export function stat(text: string) {
   DELAYED_STAT_VALIDATION.add(text);
   return text;
@@ -305,12 +310,13 @@ export async function init(lang: string) {
     }
   }
   if (failed) {
-    // throw new Error(
-    //   `Cannot find stat${missing.length > 1 ? "s" : ""}: ${missing.join("\n")}`,
-    // );
-    console.log(
-      "Cannot find stat" + (missing.length > 1 ? "s" : "") + missing.join("\n"),
-    );
+    // kept non-fatal: one missing stat must not brick data loading, but the
+    // failure is surfaced (console + banner + host log) instead of silent
+    const message = `Cannot find stat${
+      missing.length > 1 ? "s" : ""
+    }: ${missing.join("\n")}`;
+    console.log(message);
+    datasetValidationFailure.value = message;
   }
   DELAYED_STAT_VALIDATION.clear();
 }

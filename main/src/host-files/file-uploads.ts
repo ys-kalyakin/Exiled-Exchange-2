@@ -10,9 +10,39 @@ export function addFileUploadRoutes(server: Server) {
   server.addListener("request", (req, res) => {
     if (req.method !== "GET" || !req.url?.startsWith("/uploads/")) return;
 
-    fs.createReadStream(
-      path.join(uploadsPath, req.url.slice("/uploads/".length)),
-    ).pipe(res);
+    // same root confinement as the static route: decode, normalize and
+    // resolve against the uploads root, traversal attempts get a 404
+    let decodedUrl: string;
+    try {
+      decodedUrl = decodeURIComponent(
+        req.url.slice("/uploads/".length).split("?")[0],
+      );
+    } catch {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    // join first, then resolve + prefix-check (a decoded absolute path
+    // would otherwise replace the root in path.resolve)
+    const resolved = path.resolve(
+      path.join(uploadsPath, path.normalize(decodedUrl)),
+    );
+    if (!resolved.startsWith(uploadsPath + path.sep)) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+
+    const stream = fs.createReadStream(resolved);
+    stream.on("error", () => {
+      if (res.headersSent) {
+        res.destroy();
+      } else {
+        res.statusCode = 404;
+        res.end();
+      }
+    });
+    stream.pipe(res);
   });
 
   server.addListener("request", (req, res) => {

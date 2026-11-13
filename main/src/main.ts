@@ -98,7 +98,7 @@ let tray: AppTray;
     const logger = new Logger(eventPipe);
     const gameConfig = new GameConfig(eventPipe, logger);
     const poeWindow = new GameWindow();
-    const appUpdater = new AppUpdater(eventPipe);
+    const appUpdater = new AppUpdater(eventPipe, logger);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const _httpProxy = new HttpProxy(server, logger);
     const fileWriter = new FileWriter(eventPipe, logger);
@@ -138,13 +138,37 @@ let tray: AppTray;
         const overlay = new OverlayWindow(eventPipe, logger, poeWindow);
         // eslint-disable-next-line no-new
         new OverlayVisibility(eventPipe, overlay, gameConfig);
-        const shortcuts = await Shortcuts.create(
-          logger,
-          overlay,
-          poeWindow,
-          gameConfig,
-          eventPipe,
-        );
+
+        // each startup step fails independently: a broken subsystem is
+        // logged with its cause and the remaining steps still run, instead
+        // of one throw leaving the app half-initialized
+        let kwinBridgeStarted = false;
+        async function startupStep(
+          name: string,
+          fn: () => Promise<void> | void,
+        ): Promise<void> {
+          try {
+            await fn();
+          } catch (err) {
+            logger.write(
+              `error [startup] ${name}: ${
+                err instanceof Error ? (err.stack ?? err.message) : err
+              }`,
+            );
+          }
+        }
+
+        let shortcuts: Shortcuts | undefined;
+        await startupStep("shortcuts", async () => {
+          shortcuts = await Shortcuts.create(
+            logger,
+            overlay,
+            poeWindow,
+            gameConfig,
+            eventPipe,
+          );
+        });
+
         eventPipe.onEventAnyClient(
           "CLIENT->MAIN::update-host-config",
           (cfg) => {
@@ -153,56 +177,71 @@ let tray: AppTray;
               cfg.windowTitle,
               cfg.hideOverlayOnBlur,
             );
-            shortcuts.updateActions(
+            shortcuts?.updateActions(
               cfg.shortcuts,
               cfg.stashScroll,
               cfg.logKeys,
               cfg.restoreClipboard,
             );
-            shortcuts.updateDelay(cfg.initialDelay);
+            shortcuts?.updateDelay(cfg.initialDelay);
             gameLogWatcher.restart(cfg.clientLog ?? "", cfg.readClientLog);
             gameConfig.readConfig(cfg.gameConfig ?? "");
             appUpdater.checkAtStartup();
             tray.overlayKey = cfg.overlayKey;
             fileWriter.restart(cfg.libraryAlpha, cfg.libraryOutputPath);
-            kwinBridge?.updateConfig({
-              gameTitle: cfg.windowTitle,
-              shortcuts: shortcutsToBindings(cfg.shortcuts),
-            });
+            // gated: a dead bridge must not throw on every config save
+            if (kwinBridgeStarted) {
+              kwinBridge?.updateConfig({
+                gameTitle: cfg.windowTitle,
+                shortcuts: shortcutsToBindings(cfg.shortcuts),
+              });
+            }
           },
         );
 
-        if (kwinBridge) {
-          await kwinBridge.start();
-          kwinBridge.onShortcut((id) => {
-            shortcuts.handleExternalShortcut(id);
-          });
-          let kwinCleanupDone = false;
-          app.on("will-quit", (event) => {
-            if (kwinCleanupDone) return;
-            // hold the quit until the bridge releases compositor state
-            // (scripts unloaded, layer rule removed); capped so a stuck
-            // DBus call cannot prevent quitting
-            event.preventDefault();
-            kwinCleanupDone = true;
-            void Promise.race([
-              kwinBridge.stop(),
-              new Promise((resolve) => setTimeout(resolve, 3000)),
-            ]).then(() => {
-              app.exit();
+        await startupStep("kwin-bridge", async () => {
+          if (kwinBridge) {
+            await kwinBridge.start();
+            kwinBridgeStarted = true;
+            kwinBridge.onShortcut((id) => {
+              shortcuts?.handleExternalShortcut(id);
             });
-          });
-          console.log("Wayland overlay backend started");
-        } else {
-          // uIOhook is started lazily by Shortcuts.updateActions once the
-          // config tells us whether stash scrolling or key logging is used
-          console.log("uIOhook managed by Shortcuts (lazy start)");
-        }
-        const port = await startServer(appUpdater, logger);
-        // TODO: move up (currently crashes)
-        logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`);
-        overlay.loadAppPage(port);
-        tray.serverPort = port;
+            let kwinCleanupDone = false;
+            app.on("will-quit", (event) => {
+              if (kwinCleanupDone) return;
+              // hold the quit until the bridge releases compositor state
+              // (scripts unloaded, layer rule removed); capped so a stuck
+              // DBus call cannot prevent quitting
+              event.preventDefault();
+              kwinCleanupDone = true;
+              void Promise.race([
+                kwinBridge.stop(),
+                new Promise((resolve) => setTimeout(resolve, 3000)),
+              ]).then(() => {
+                app.exit();
+              });
+            });
+            console.log("Wayland overlay backend started");
+          } else {
+            // uIOhook is started lazily by Shortcuts.updateActions once the
+            // config tells us whether stash scrolling or key logging is used
+            console.log("uIOhook managed by Shortcuts (lazy start)");
+          }
+        });
+
+        let port: number | undefined;
+        await startupStep("server", async () => {
+          port = await startServer(appUpdater, logger);
+        });
+        await startupStep("overlay-page", () => {
+          // TODO: move up (currently crashes)
+          logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`);
+          // dependent on the server result: skipped when the server failed
+          if (port !== undefined) {
+            overlay.loadAppPage(port);
+            tray.serverPort = port;
+          }
+        });
       },
       // fixes(linux): window is black instead of transparent
       process.platform === "linux" ? 1000 : 0,

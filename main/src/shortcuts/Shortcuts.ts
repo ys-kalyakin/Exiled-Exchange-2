@@ -42,6 +42,10 @@ export class Shortcuts {
   private areaTracker: WidgetAreaTracker;
   private clipboard: HostClipboard;
   private gamepad: Gamepad;
+  // fork: gamepad support — a gamepad init failure (missing udev/HID access,
+  // common on Linux) must not abort startup: keyboard shortcuts keep working
+  // and gamepad combinations are unavailable instead
+  private gamepadAvailable = true;
   // gamepad listeners are attached once (see constructor); register() only
   // (re)maps combinations, so game focus cycles never stack handlers
   private gamepadComboActions = new Map<string, ShortcutAction>();
@@ -121,7 +125,16 @@ export class Shortcuts {
         this.forwardGamepadAxis(stickName, position);
       },
     );
-    this.gamepad.start();
+    try {
+      this.gamepad.start();
+    } catch (err) {
+      this.gamepadAvailable = false;
+      this.logger.write(
+        `error [Shortcuts] gamepad init failed, gamepad support is unavailable: ${
+          err instanceof Error ? err.message : err
+        }`,
+      );
+    }
     this.gamepadCaptureSubscription();
     this.logKeys = true;
 
@@ -185,13 +198,15 @@ export class Shortcuts {
   }
 
   /**
-   * The hook thread is only consumed by stash scrolling (wheel events) and
-   * key logging; input injection posts events without it. Starting it
-   * lazily also keeps the layout-DLL calls out of processes that never
-   * enable those features.
+   * The hook thread is consumed by stash scrolling (wheel events), key
+   * logging and the overlay Alt-hold visibility (OverlayVisibility listens
+   * on it unconditionally, so on hook-capable backends the hook is always
+   * needed); input injection posts events without it. On Wayland the hook
+   * cannot capture global input, so the lazy start/stop machinery stays
+   * gated for future consumers there.
    */
   private updateHookState() {
-    const needed = this.stashScroll || this.logKeys;
+    const needed = this.stashScroll || this.logKeys || !isWaylandBackend();
     if (needed === this.hookActive) return;
     this.hookActive = needed;
     try {
@@ -306,24 +321,16 @@ export class Shortcuts {
         kind: this.injector.kind,
         available: this.injector.available,
         stashScrollSupported: !isWaylandBackend(),
+        altHideSupported: !isWaylandBackend(),
       },
     });
   }
 
   private register() {
+    if (this.gamepadAvailable) {
+      this.registerGamepadCombos();
+    }
     for (const entry of this.actions) {
-      // register gamepad combo (idempotent: combinations persist across
-      // re-registrations, only the combo -> action mapping is refreshed)
-      if (entry.gamepadCombo) {
-        if (!this.gamepad.getCombinations().includes(entry.gamepadCombo)) {
-          const keys = entry.gamepadCombo
-            .split(" + ")
-            .map((key) => key as GamepadButton);
-          this.gamepad.registerCombination(entry.gamepadCombo, keys);
-        }
-        this.gamepadComboActions.set(entry.gamepadCombo, entry);
-      }
-
       const isOk = globalShortcut.register(
         shortcutToElectron(entry.shortcut),
         () => {
@@ -339,6 +346,27 @@ export class Shortcuts {
 
       if (entry.action.type === "test-only") {
         globalShortcut.unregister(shortcutToElectron(entry.shortcut));
+      }
+    }
+  }
+
+  /**
+   * Fork: gamepad support. (Re)maps gamepad combinations for the current
+   * actions and removes stale registrations; skipped entirely when gamepad
+   * init failed.
+   */
+  private registerGamepadCombos() {
+    for (const entry of this.actions) {
+      // register gamepad combo (idempotent: combinations persist across
+      // re-registrations, only the combo -> action mapping is refreshed)
+      if (entry.gamepadCombo) {
+        if (!this.gamepad.getCombinations().includes(entry.gamepadCombo)) {
+          const keys = entry.gamepadCombo
+            .split(" + ")
+            .map((key) => key as GamepadButton);
+          this.gamepad.registerCombination(entry.gamepadCombo, keys);
+        }
+        this.gamepadComboActions.set(entry.gamepadCombo, entry);
       }
     }
 
@@ -487,6 +515,7 @@ export class Shortcuts {
    * the binding UI can record them.
    */
   private forwardGamepadButton(button: GamepadButton, phase: "down" | "up") {
+    if (!this.gamepadAvailable) return;
     if (!this.overlay.isInteractable) return;
     if (this.gamepadComboButtons.has(button) && !this.gamepadCapture) return;
 
@@ -511,6 +540,7 @@ export class Shortcuts {
    */
   private forwardGamepadAxis(stickName: GamepadButton, position: StickValue) {
     if (stickName !== GamepadButton.LEFT_STICK) return;
+    if (!this.gamepadAvailable) return;
     if (!this.overlay.isInteractable) return;
 
     this.server.sendEventTo("broadcast", {

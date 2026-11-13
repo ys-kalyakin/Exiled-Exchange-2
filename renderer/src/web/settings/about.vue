@@ -115,7 +115,9 @@ export default defineComponent({
         case "error":
           return {
             str1: t("updates.maybe_outdated"),
-            str2: t("updates.error"),
+            str2: rawInfo.message
+              ? `${t("updates.error")}: ${rawInfo.message}`
+              : t("updates.error"),
             action: openDownloadPage,
             actionText: t("updates.downloads_page"),
           };
