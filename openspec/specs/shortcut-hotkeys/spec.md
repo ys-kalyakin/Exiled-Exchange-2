@@ -53,7 +53,7 @@ The handler SHALL dispatch by `action.type`: `toggle-overlay`, `paste-in-chat`, 
 - **THEN** no screenshot is taken, no event is sent, and the shortcut list simply ignores the entry
 
 ### Requirement: Gamepad combination registration
-For entries with `gamepadCombo` the class SHALL register the combination on a single `gamepad-io` Gamepad instance created from `gamepadConfigs.eightBitDoPro2`. Gamepad event subscriptions SHALL be created once for the lifetime of the class, and re-registration when shortcuts re-register SHALL be idempotent: no duplicate event listeners and no failures when a combination is already registered. The `gamepadCombo` of an entry SHALL come from the renderer configuration (the widget config owning the entry) instead of being hardcoded. When shortcuts re-register, combinations no longer present in the current actions SHALL be unregistered.
+For entries with `gamepadCombo` the class SHALL register the combination on a single `gamepad-io` Gamepad instance created from the user-selected device profile (the `gamepad-device` capability), defaulting to `gamepadConfigs.eightBitDoPro2`. Gamepad event subscriptions SHALL be created once for the lifetime of the class, and re-registration when shortcuts re-register SHALL be idempotent: no duplicate event listeners and no failures when a combination is already registered. The `gamepadCombo` of an entry SHALL come from the renderer configuration (the widget config owning the entry) instead of being hardcoded. When shortcuts re-register, combinations no longer present in the current actions SHALL be unregistered. Changing the device profile in the settings SHALL re-create the `Gamepad` instance from the new profile and re-register the current combinations on it.
 
 #### Scenario: Game focus cycles
 - **WHEN** the game window loses and regains focus so shortcuts re-register
@@ -66,6 +66,10 @@ For entries with `gamepadCombo` the class SHALL register the combination on a si
 #### Scenario: Cleared combo
 - **WHEN** the user clears the gamepad combo of a shortcut entry
 - **THEN** no combination is registered for it and its former buttons are no longer filtered from forwarding
+
+#### Scenario: Device profile changed
+- **WHEN** the user switches the device profile from 8BitDo Pro 2 to Logitech F310 in the settings
+- **THEN** the `Gamepad` instance is re-created from the Logitech profile, the price-check combination still fires exactly once per press, and no duplicate listeners accumulate
 
 ### Requirement: Gamepad combination dispatch
 `COMBO_DOWN` SHALL invoke the same handler as the keyboard shortcut; for `copy-item` actions with `focusOverlay === false`, `COMBO_UP` SHALL assert the overlay active (pin it without toggling), because the item copy runs while the overlay is passive and a toggle would unpin an already active overlay.

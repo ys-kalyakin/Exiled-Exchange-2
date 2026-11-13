@@ -52,7 +52,7 @@ describe("Config migration v39 (removed PoE1-only widgets)", () => {
   it("filters delve-grid and image-strip widgets from old configs", () => {
     const config = upgradeConfig(configWithRemovedWidgets());
 
-    expect(config.configVersion).toBe(39);
+    expect(config.configVersion).toBe(40);
     expect(
       config.widgets.some(
         (w) => w.wmType === "delve-grid" || w.wmType === "image-strip",
@@ -64,7 +64,7 @@ describe("Config migration v39 (removed PoE1-only widgets)", () => {
   it("fresh default config is at the migrated version without removed widgets", () => {
     const config = defaultConfig();
 
-    expect(config.configVersion).toBe(39);
+    expect(config.configVersion).toBe(40);
     expect(
       config.widgets.some(
         (w) => w.wmType === "delve-grid" || w.wmType === "image-strip",
@@ -97,7 +97,7 @@ describe("Config migration robustness (missing widgets / malformed config)", () 
     expect(() => {
       migrated = upgradeConfig(config);
     }).not.toThrow();
-    expect(migrated!.configVersion).toBe(39);
+    expect(migrated!.configVersion).toBe(40);
     expect(migrated!.widgets.some((w) => w.wmType === "menu")).toBe(true);
   });
 
@@ -116,5 +116,36 @@ describe("Config migration robustness (missing widgets / malformed config)", () 
     } finally {
       errSpy.mockRestore();
     }
+  });
+});
+
+describe("Config migration v40 (gamepad device profile)", () => {
+  it("fills the device profile default into a config saved without it", () => {
+    // a config saved by the previous release: gamepad section present, no
+    // deviceProfile field yet
+    const config = defaultConfig();
+    config.configVersion = 39;
+    delete (config.gamepad as Partial<typeof config.gamepad>).deviceProfile;
+    config.gamepad.repeatDelayMs = 250;
+
+    const migrated = upgradeConfig(config);
+
+    expect(migrated.configVersion).toBe(40);
+    expect(migrated.gamepad.deviceProfile).toBe("eightBitDoPro2");
+    // the rest of the gamepad section is kept as saved
+    expect(migrated.gamepad.repeatDelayMs).toBe(250);
+  });
+
+  it("keeps a user-selected profile and the fresh default carries it", () => {
+    const config = defaultConfig();
+    config.configVersion = 39;
+    config.gamepad.deviceProfile = "logitechF310";
+
+    const migrated = upgradeConfig(config);
+
+    expect(migrated.configVersion).toBe(40);
+    expect(migrated.gamepad.deviceProfile).toBe("logitechF310");
+
+    expect(defaultConfig().gamepad.deviceProfile).toBe("eightBitDoPro2");
   });
 });

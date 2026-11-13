@@ -75,6 +75,17 @@ The item-check widget config SHALL carry a `gamepadHotkey` field defaulting to `
 - **WHEN** the user clears the item-check gamepad binding in the settings and saves
 - **THEN** the empty binding persists (the migration rung does not run again for the saved config)
 
+### Requirement: Gamepad device profile setting
+The gamepad config section SHALL carry a device profile field naming the gamepad-io profile used for the `Gamepad` instance, defaulting to the 8BitDo Pro 2 profile. Loading a config saved before this field existed SHALL fill it with the default, keeping every other gamepad setting unchanged.
+
+#### Scenario: Fresh config
+- **WHEN** the app starts without a saved config
+- **THEN** the gamepad section carries the 8BitDo Pro 2 profile as the device profile
+
+#### Scenario: Config from an older version
+- **WHEN** a saved config predates the device profile field
+- **THEN** the field is filled with the 8BitDo Pro 2 default while the rest of the gamepad section is kept as saved
+
 ### Requirement: Migration robustness
 `upgradeConfig` (renderer/src/web/Config.ts) SHALL NOT throw on configs saved by older versions or edited by hand: each migration step SHALL apply only when its target widget or field is present, and if migration still fails the app SHALL fall back to a fresh default config, with the incident logged, instead of failing to boot the overlay.
 

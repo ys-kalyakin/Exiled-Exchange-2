@@ -395,6 +395,10 @@
     "alt_hide_unavailable": "Hiding the overlay by holding Alt is not available on Wayland (no global input capture).",
     "gamepad": {
       "title": "Gamepad",
+      "device_profile": "Device profile",
+      "status_connected": "Connected",
+      "status_disconnected": "Not connected",
+      "status_unavailable": "Unavailable",
       "navigation_enabled": "Gamepad navigation",
       "repeat_delay": "Navigation repeat delay",
       "repeat_interval": "Navigation repeat interval",

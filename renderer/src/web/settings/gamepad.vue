@@ -1,5 +1,29 @@
 <template>
   <div class="max-w-md p-2">
+    <div class="mb-4">
+      <div class="flex-1 mb-1">{{ t(":gamepad.device_profile") }}</div>
+      <select
+        v-model="deviceProfile"
+        class="p-1 rounded bg-gray-700 w-52 font-poe"
+      >
+        <option
+          v-for="profile of profiles"
+          :key="profile.id"
+          :value="profile.id"
+        >
+          {{ profile.label }}
+        </option>
+      </select>
+      <!-- connection state of the selected pad; hidden until the first
+           status arrives (main replays it when the settings window opens) -->
+      <div v-if="status" class="mt-1 text-xs" :class="statusClass">
+        {{ t(`:gamepad.status_${status.state}`) }}
+        <template v-if="status.state === 'unavailable' && status.cause">
+          — {{ status.cause }}
+        </template>
+      </div>
+    </div>
+
     <ui-checkbox class="mb-4" v-model="navigationEnabled">{{
       t(":gamepad.navigation_enabled")
     }}</ui-checkbox>
@@ -69,18 +93,52 @@ export default {
 
 <script setup lang="ts">
 // fork: gamepad support — configuration of the gamepad navigation layer
-import { computed, reactive } from "vue";
+import { computed, onBeforeUnmount, reactive, shallowRef } from "vue";
 import { useI18nNs } from "@/web/i18n";
+import { Host } from "@/web/background/IPC";
 import { configProp, configModelValue } from "./utils";
 import {
   GAMEPAD_BUTTONS,
   GAMEPAD_BUTTON_INTENTS,
 } from "../overlay/gamepad/buttonMap";
 import type { GpAction, GpIntent } from "../overlay/gamepad/types";
+import type { GamepadDeviceProfile, IpcEventPayload } from "@ipc/types";
 
 import UiCheckbox from "@/web/ui/UiCheckbox.vue";
 
 const props = defineProps(configProp());
+
+// device profiles shipped by gamepad-io; main creates its Gamepad instance
+// from the selected one when the settings are saved (host config)
+const profiles: Array<{ id: GamepadDeviceProfile; label: string }> = [
+  { id: "eightBitDoPro2", label: "8BitDo Pro 2" },
+  { id: "logitechF310", label: "Logitech F310" },
+  { id: "logitechF710", label: "Logitech F710" },
+];
+const deviceProfile = configModelValue(
+  () => props.config.gamepad,
+  "deviceProfile",
+);
+
+// connection state of the selected pad; main replays the current status
+// when the settings window opens, so the line is live from the start
+const status =
+  shallowRef<IpcEventPayload<"MAIN->CLIENT::gamepad-status"> | null>(null);
+const statusSubscription = Host.onEvent("MAIN->CLIENT::gamepad-status", (e) => {
+  status.value = e;
+});
+onBeforeUnmount(() => statusSubscription.abort());
+
+const statusClass = computed(() => {
+  switch (status.value?.state) {
+    case "connected":
+      return "text-green-500";
+    case "unavailable":
+      return "text-red-500";
+    default:
+      return "text-gray-400";
+  }
+});
 
 const navigationEnabled = configModelValue(
   () => props.config.gamepad,

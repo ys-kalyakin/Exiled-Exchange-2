@@ -166,6 +166,77 @@ add the two options above.
 - Smoke test injection outside the game: `ydotool key 30:1 30:0`
   (press-and-release of the A key) into any text field.
 
+## 5. Gamepad (HID) access
+
+Gamepad support reads the controller directly through a `/dev/hidraw*` device
+node. Unlike the ydotool steps above, this is needed on **X11 and Wayland
+alike**. Without access to the node the pad does nothing in the app — no
+forwarded buttons, no combinations — while keyboard shortcuts keep working;
+the Gamepad settings page shows it as *Unavailable*, with the open failure
+(most often a permission error) as the cause.
+
+### Supported controllers
+
+The app recognizes the device profiles shipped by its gamepad library, one of
+which is selected in the Gamepad settings page (8BitDo Pro 2 is the default):
+
+| Controller | USB ID | Notes |
+| --- | --- | --- |
+| 8BitDo Pro 2 | `2dc8:6006` | Default profile; USB wired or Bluetooth |
+| Logitech F310 | `046d:c216` | Switch on the controller set to D (DirectInput) mode |
+| Logitech F710 | `046d:c219` | D (DirectInput) mode |
+| 8BitDo USB receiver | `2dc8:3109` | **Not yet supported** — needs a new profile in the gamepad library |
+
+Other controllers (Xbox, DualSense, and the rest) are not yet supported.
+
+### Find your device's ID
+
+If you are not sure which ID your pad has, find it with standard tools —
+either in `lsusb` output:
+
+```sh
+lsusb | grep -i 8bitdo
+# Bus 001 Device 004: ID 2dc8:6006 8BitDo Pro 2
+```
+
+or by matching the HID device nodes against the ID (the bus is `0003` for
+USB and `0005` for Bluetooth):
+
+```sh
+grep HID_ID /sys/class/hidraw/*/device/uevent
+# .../hidraw9/device/uevent:HID_ID=0005:00002DC8:00006006
+```
+
+### Grant access with uaccess
+
+The recommended setup is a systemd `uaccess` rule, which grants the device to
+the logged-in user without touching groups. Create
+`/etc/udev/rules.d/70-exiled-exchange-2-gamepads.rules` with a line per
+device you use:
+
+```sh
+# 8BitDo Pro 2 (wired and Bluetooth)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6006", TAG+="uaccess"
+# Logitech F310
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c216", TAG+="uaccess"
+# Logitech F710
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c219", TAG+="uaccess"
+```
+
+Then apply the rule, replug the pad (or reconnect Bluetooth), and restart
+Exiled Exchange 2 — the gamepad device is opened once per app start:
+
+```sh
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+Verify the node became accessible: `ls -l /dev/hidraw*` shows a `+` at the
+end of the permission string (an access-control list entry for your user),
+e.g. `crw-rw----+ 1 root root … /dev/hidraw9`. After restarting the app, the
+Gamepad settings page switches from *Unavailable* to *Not connected* (pad
+unplugged) or *Connected* (pad found).
+
 ## Wayland limitations
 
 These are inherent to the Wayland session, not part of the ydotool setup:
