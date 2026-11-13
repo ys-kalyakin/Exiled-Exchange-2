@@ -87,12 +87,17 @@
             />
           </div>
           <div
-            class="border-t bg-gray-900 border-gray-600 p-2 flex justify-end gap-x-2"
+            class="border-t bg-gray-900 border-gray-600 p-2 flex justify-between items-center gap-x-2"
           >
-            <button @click="save" class="px-3 bg-gray-800 rounded">
-              {{ t("Save") }}
-            </button>
-            <button @click="cancel" class="px-3">{{ t("Cancel") }}</button>
+            <div v-if="overlayStatusText" class="text-xs text-gray-400">
+              {{ t("settings.overlay_status") }}: {{ overlayStatusText }}
+            </div>
+            <div class="flex justify-end gap-x-2 grow">
+              <button @click="save" class="px-3 bg-gray-800 rounded">
+                {{ t("Save") }}
+              </button>
+              <button @click="cancel" class="px-3">{{ t("Cancel") }}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -123,6 +128,7 @@ import {
 } from "@/web/Config";
 import { APP_PATRONS } from "@/assets/data";
 import { Host } from "@/web/background/IPC";
+import type { IpcEventPayload } from "@ipc/types";
 import type {
   Widget,
   WidgetManager,
@@ -243,6 +249,29 @@ export default defineComponent({
       configClone.value?.widgets.find((w) => w.wmId === selectedWmId.value),
     );
 
+    // overlay status line (state + backend kind), fed by the same event as
+    // the overlay banner; shown once a status arrives, hidden until then
+    const overlayStatus =
+      shallowRef<IpcEventPayload<"MAIN->CLIENT::overlay-status"> | null>(null);
+    Host.onEvent("MAIN->CLIENT::overlay-status", (e) => {
+      overlayStatus.value = e;
+    });
+    const overlayStatusText = computed(() => {
+      const status = overlayStatus.value;
+      if (!status) return null;
+      const stateKey = {
+        "attached": "settings.overlay_state_attached",
+        "waiting": "settings.overlay_state_waiting",
+        "backend-failed": "settings.overlay_state_backend_failed",
+      }[status.state];
+      const backendLabel = {
+        windows: "Windows",
+        x11: "X11",
+        wayland: "Wayland (KWin)",
+      }[status.backend];
+      return `${t(stateKey)} (${backendLabel})`;
+    });
+
     watch(
       () => props.config.wmFlags,
       (wmFlags) => {
@@ -315,6 +344,7 @@ export default defineComponent({
 
     return {
       t,
+      overlayStatusText,
       save() {
         updateConfig(configClone.value!);
         saveConfig();

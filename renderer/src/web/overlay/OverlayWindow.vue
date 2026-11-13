@@ -46,6 +46,23 @@
       {{ t("injection_unavailable") }}
     </div>
     <div
+      v-if="overlayBackendFailed"
+      class="widget-default-style p-6 bg-red-600 mx-auto text-center text-base mt-6"
+      style="
+        min-width: 30rem;
+        z-index: 998;
+        width: fit-content;
+        position: absolute;
+        left: 0;
+        right: 0;
+      "
+    >
+      {{ t("overlay_backend_failed") }}
+      <div v-if="overlayBackendDetail" class="text-sm">
+        {{ overlayBackendDetail }}
+      </div>
+    </div>
+    <div
       v-if="datasetValidationFailed"
       class="widget-default-style p-6 bg-red-600 mx-auto text-center text-base mt-6"
       style="
@@ -184,6 +201,14 @@ export default defineComponent({
     const injectionUnavailable = shallowRef(false);
     Host.onEvent("MAIN->CLIENT::injection-availability", (e) => {
       injectionUnavailable.value = e.kind === "ydotool" && !e.available;
+    });
+    // overlay backend health: the banner shows while the backend failed and
+    // disappears when the status recovers (transitions arrive on changes)
+    const overlayBackendFailed = shallowRef(false);
+    const overlayBackendDetail = shallowRef<string | undefined>(undefined);
+    Host.onEvent("MAIN->CLIENT::overlay-status", (e) => {
+      overlayBackendFailed.value = e.state === "backend-failed";
+      overlayBackendDetail.value = e.detail;
     });
     const datasetValidationFailed = computed(
       () => datasetValidationFailure.value !== null,
@@ -443,6 +468,8 @@ export default defineComponent({
     return {
       t,
       injectionUnavailable,
+      overlayBackendFailed,
+      overlayBackendDetail,
       datasetValidationFailed,
       poePanelWidth,
       overlayBackground,

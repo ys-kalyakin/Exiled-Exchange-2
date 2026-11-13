@@ -3,11 +3,14 @@
     enter-active-class="animate__animated animate__fadeIn"
     leave-active-class="animate__animated animate__backOutDown"
   >
-    <div :class="$style.widget" v-if="show">
+    <div :class="$style.widget" v-if="show || overlayWaiting">
       <div :class="$style.box">
         <div class="py-2 px-4">
           <div class="text-base">Exiled Exchange 2</div>
-          <p>{{ t("app_is_ready") }}</p>
+          <i18n-t v-if="overlayWaiting" keypath="overlay_waiting" tag="p">
+            <span>{{ AppConfig().windowTitle }}</span>
+          </i18n-t>
+          <p v-else>{{ t("app_is_ready") }}</p>
         </div>
       </div>
     </div>
@@ -23,6 +26,12 @@ import { AppConfig } from "@/web/Config";
 const { t } = useI18n();
 
 const show = shallowRef(false);
+// the game window title is configured but no game window is attached yet
+const overlayWaiting = shallowRef(false);
+
+Host.onEvent("MAIN->CLIENT::overlay-status", (e) => {
+  overlayWaiting.value = e.state === "waiting";
+});
 
 Host.onEvent("MAIN->OVERLAY::overlay-attached", () => {
   if (!show.value && AppConfig().showAttachNotification) {

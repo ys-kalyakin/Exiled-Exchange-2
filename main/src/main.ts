@@ -12,6 +12,7 @@ import { Shortcuts } from "./shortcuts/Shortcuts";
 import { AppUpdater } from "./AppUpdater";
 import { AppTray } from "./AppTray";
 import { OverlayVisibility } from "./windowing/OverlayVisibility";
+import { OverlayStatus } from "./windowing/OverlayStatus";
 import { GameLogWatcher } from "./host-files/GameLogWatcher";
 import { HttpProxy } from "./proxy";
 import { installExtension, VUEJS_DEVTOOLS } from "electron-devtools-installer";
@@ -135,7 +136,18 @@ let tray: AppTray;
                 },
               )
             : undefined;
-        const overlay = new OverlayWindow(eventPipe, logger, poeWindow);
+        // clients see the active overlay backend kind: Windows, X11 or the
+        // Wayland KWin bridge (non-linux maps to x11 like `overlayBackend`)
+        const overlayStatus = new OverlayStatus(
+          eventPipe,
+          process.platform === "win32" ? "windows" : overlayBackend,
+        );
+        const overlay = new OverlayWindow(
+          eventPipe,
+          logger,
+          poeWindow,
+          overlayStatus,
+        );
         // eslint-disable-next-line no-new
         new OverlayVisibility(eventPipe, overlay, gameConfig);
 
@@ -201,7 +213,18 @@ let tray: AppTray;
 
         await startupStep("kwin-bridge", async () => {
           if (kwinBridge) {
-            await kwinBridge.start();
+            try {
+              await kwinBridge.start();
+            } catch (err) {
+              // log-only is invisible to the user; surface the failure in
+              // the UI and keep the cause for the startupStep log line
+              overlayStatus.backendFailed(
+                `KWin bridge: ${
+                  err instanceof Error ? err.message : String(err)
+                }`,
+              );
+              throw err;
+            }
             kwinBridgeStarted = true;
             kwinBridge.onShortcut((id) => {
               shortcuts?.handleExternalShortcut(id);

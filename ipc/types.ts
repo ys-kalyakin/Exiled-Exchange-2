@@ -103,6 +103,7 @@ export type IpcEvent =
   | IpcOcrText
   | IpcGamepadInput
   | IpcInjectionAvailability
+  | IpcOverlayStatus
   | IpcConfigChanged
   | IpcUserAction
   | IpcWriteToFile
@@ -210,6 +211,19 @@ type IpcInjectionAvailability = Event<
     available: boolean;
     stashScrollSupported: boolean;
     altHideSupported: boolean;
+  }
+>;
+
+// overlay backend health: whether the overlay is bound to the game window,
+// waiting for one to appear, or the backend (e.g. the Wayland KWin bridge)
+// failed to start; `backend` names the active overlay backend kind and
+// `detail` carries the underlying failure message when there is one
+type IpcOverlayStatus = Event<
+  "MAIN->CLIENT::overlay-status",
+  {
+    state: "attached" | "waiting" | "backend-failed";
+    backend: "windows" | "x11" | "wayland";
+    detail?: string;
   }
 >;
 

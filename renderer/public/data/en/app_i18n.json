@@ -353,6 +353,10 @@
     "overlay": "Overlay",
     "stash_scroll": "Stash tab scrolling",
     "window_title": "PoE window title",
+    "overlay_status": "Overlay status",
+    "overlay_state_attached": "attached to the game window",
+    "overlay_state_waiting": "waiting for the game window",
+    "overlay_state_backend_failed": "backend failed",
     "thank_you": "App development continues thanks to:",
     "hotkeys": "Hotkeys",
     "chat": "Chat",
@@ -541,5 +545,7 @@
     "clear": "Clear Saved"
   },
   "injection_unavailable": "Input injection helper (ydotool) is not running - Copy Item, Paste-in-Chat and Stash Search are disabled. Install the ydotool package and start ydotoold to enable them.",
-  "dataset_validation_failed": "Dataset validation failed - the shipped data files are inconsistent and some results may be wrong. The details were written to the log; please report this bug (About tab)."
+  "dataset_validation_failed": "Dataset validation failed - the shipped data files are inconsistent and some results may be wrong. The details were written to the log; please report this bug (About tab).",
+  "overlay_backend_failed": "Overlay backend failed - the KWin compositor bridge could not start, so the overlay cannot attach to the game window. Follow the KDE setup guide to fix it and restart the app: https://ys-kalyakin.github.io/Exiled-Exchange-2/kde-setup",
+  "overlay_waiting": "Waiting for the game window \"{0}\" - open the game or check the PoE window title in Settings."
 }

@@ -8,6 +8,7 @@ import {
 import type { ServerEvents } from "../server";
 import type { Logger } from "../RemoteLogger";
 import type { GameWindow } from "./GameWindow";
+import type { OverlayStatus } from "./OverlayStatus";
 
 /**
  * Title of the overlay BrowserWindow, matched by the compositor integration
@@ -28,6 +29,7 @@ export class OverlayWindow {
     private server: ServerEvents,
     private logger: Logger,
     private poeWindow: GameWindow,
+    private overlayStatus: OverlayStatus,
   ) {
     this.server.onEventAnyClient(
       "OVERLAY->MAIN::focus-game",
@@ -35,6 +37,10 @@ export class OverlayWindow {
     );
     this.poeWindow.on("active-change", this.handlePoeWindowActiveChange);
     this.poeWindow.onAttach(this.handleOverlayAttached);
+    // game window gone → the configured title is waited for again
+    OverlayController.events.on("detach", () => {
+      this.overlayStatus.detached();
+    });
 
     this.server.onEventAnyClient("CLIENT->MAIN::used-recently", (e) => {
       this.wasUsedRecently = e.isOverlay;
@@ -141,6 +147,7 @@ export class OverlayWindow {
   ) {
     this.overlayKey = overlayKey;
     this.poeWindow.attach(this.window, windowTitle);
+    this.overlayStatus.titleApplied(windowTitle);
     this.hideOverlayOnBlur = hideOverlayOnBlur;
   }
 
@@ -194,6 +201,7 @@ export class OverlayWindow {
           "You need to restart Exiled Exchange 2 with administrator rights.",
       );
     } else {
+      this.overlayStatus.attached();
       this.server.sendEventTo("broadcast", {
         name: "MAIN->OVERLAY::overlay-attached",
         payload: undefined,
