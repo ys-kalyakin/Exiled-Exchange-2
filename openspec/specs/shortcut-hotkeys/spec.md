@@ -1,7 +1,7 @@
 # shortcut-hotkeys Specification
 
 ## Purpose
-Registers and dispatches global hotkeys while the game is active (main process, `main/src/shortcuts/Shortcuts.ts`), including gamepad combinations — the fork's feature built on `gamepad-io` with the 8BitDo Pro 2 profile. Shortcut entries come from the renderer config (`ShortcutAction` in `ipc/types.ts`).
+Registers and dispatches global hotkeys while the game is active (main process, `main/src/shortcuts/Shortcuts.ts`), including gamepad combinations — the fork's feature built on `gamepad-node`/SDL2. Shortcut entries come from the renderer config (`ShortcutAction` in `ipc/types.ts`).
 
 ## Requirements
 
@@ -53,11 +53,11 @@ The handler SHALL dispatch by `action.type`: `toggle-overlay`, `paste-in-chat`, 
 - **THEN** no screenshot is taken, no event is sent, and the shortcut list simply ignores the entry
 
 ### Requirement: Gamepad combination registration
-For entries with `gamepadCombo` the class SHALL register the combination on a single `gamepad-io` Gamepad instance created from the user-selected device profile (the `gamepad-device` capability), defaulting to `gamepadConfigs.eightBitDoPro2`. Gamepad event subscriptions SHALL be created once for the lifetime of the class, and re-registration when shortcuts re-register SHALL be idempotent: no duplicate event listeners and no failures when a combination is already registered. The `gamepadCombo` of an entry SHALL come from the renderer configuration (the widget config owning the entry) instead of being hardcoded. When shortcuts re-register, combinations no longer present in the current actions SHALL be unregistered. Changing the device profile in the settings SHALL re-create the `Gamepad` instance from the new profile and re-register the current combinations on it.
+The class SHALL register each combination against the app's single active pad (the `gamepad-device` capability) and SHALL derive button presses from standard Gamepad API snapshots polled at a fixed interval. A combination SHALL be active while every constituent button is pressed and inactive when any is released. Gamepad state tracking SHALL be created once for the lifetime of the class, and re-registration when shortcuts re-register SHALL be idempotent: no duplicate events and no failures when a combination is already mapped. The `gamepadCombo` of an entry SHALL come from the renderer configuration (the widget config owning the entry) instead of being hardcoded. When shortcuts re-register, combinations no longer present in the current actions SHALL be removed.
 
 #### Scenario: Game focus cycles
 - **WHEN** the game window loses and regains focus so shortcuts re-register
-- **THEN** each gamepad combination still fires exactly once per press and no duplicate listeners accumulate
+- **THEN** each gamepad combination still fires exactly once per press and no duplicate events accumulate
 
 #### Scenario: Combo rebind
 - **WHEN** the user changes the price-check gamepad combo from `R3 + RT` to `R3 + LT` and presses each combo
@@ -68,8 +68,8 @@ For entries with `gamepadCombo` the class SHALL register the combination on a si
 - **THEN** no combination is registered for it and its former buttons are no longer filtered from forwarding
 
 #### Scenario: Device profile changed
-- **WHEN** the user switches the device profile from 8BitDo Pro 2 to Logitech F310 in the settings
-- **THEN** the `Gamepad` instance is re-created from the Logitech profile, the price-check combination still fires exactly once per press, and no duplicate listeners accumulate
+- **WHEN** a config saved by an older version still carries a `gamepad.deviceProfile` value and shortcuts register
+- **THEN** the value has no effect, the automatically selected pad is used, and the price-check combination still fires exactly once per press
 
 ### Requirement: Gamepad combination dispatch
 `COMBO_DOWN` SHALL invoke the same handler as the keyboard shortcut; for `copy-item` actions with `focusOverlay === false`, `COMBO_UP` SHALL assert the overlay active (pin it without toggling), because the item copy runs while the overlay is passive and a toggle would unpin an already active overlay.
@@ -95,7 +95,6 @@ The class SHALL merge `Ctrl + C` with the game's show-mods key into a `test-only
 #### Scenario: Show-mods key set
 - **WHEN** the game config defines `showModsKey` (e.g. Ctrl + Alt + C)
 - **THEN** a merged probe shortcut is created for detection and unregistered immediately
-
 
 ### Requirement: Gamepad-triggered copy pins the overlay
 When a `copy-item` action with `focusOverlay` is dispatched from a gamepad combination, the overlay SHALL become interactable after the item text is delivered, regardless of whether the overlay was used recently. Keyboard-triggered copies SHALL keep the existing recent-use gate.

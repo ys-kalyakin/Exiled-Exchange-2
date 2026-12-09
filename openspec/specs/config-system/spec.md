@@ -48,7 +48,6 @@ The renderer SHALL push a typed `HostConfig` (game log path, game config keys, i
 - **WHEN** the user clears the price-check gamepad combo field
 - **THEN** the pushed `ShortcutAction` carries no gamepad combo and no combination is registered for the entry
 
-
 ### Requirement: Gamepad configuration section
 The config SHALL hold a `gamepad` section holding: per-button intent assignments (gamepad button name to a navigation intent, a shortcut action, or none), navigation auto-repeat delay and interval, a navigation enabled toggle, and a stick dead-zone. Buttons without an explicit assignment SHALL keep their default intent. Defaults SHALL preserve the shipped behavior. Loading a config saved by an older version SHALL fill the missing gamepad section with these defaults.
 
@@ -75,17 +74,6 @@ The item-check widget config SHALL carry a `gamepadHotkey` field defaulting to `
 - **WHEN** the user clears the item-check gamepad binding in the settings and saves
 - **THEN** the empty binding persists (the migration rung does not run again for the saved config)
 
-### Requirement: Gamepad device profile setting
-The gamepad config section SHALL carry a device profile field naming the gamepad-io profile used for the `Gamepad` instance, defaulting to the 8BitDo Pro 2 profile. Loading a config saved before this field existed SHALL fill it with the default, keeping every other gamepad setting unchanged.
-
-#### Scenario: Fresh config
-- **WHEN** the app starts without a saved config
-- **THEN** the gamepad section carries the 8BitDo Pro 2 profile as the device profile
-
-#### Scenario: Config from an older version
-- **WHEN** a saved config predates the device profile field
-- **THEN** the field is filled with the 8BitDo Pro 2 default while the rest of the gamepad section is kept as saved
-
 ### Requirement: Migration robustness
 `upgradeConfig` (renderer/src/web/Config.ts) SHALL NOT throw on configs saved by older versions or edited by hand: each migration step SHALL apply only when its target widget or field is present, and if migration still fails the app SHALL fall back to a fresh default config, with the incident logged, instead of failing to boot the overlay.
 
@@ -96,3 +84,10 @@ The gamepad config section SHALL carry a device profile field naming the gamepad
 #### Scenario: Migration failure fallback
 - **WHEN** config migration throws on a malformed config
 - **THEN** the app boots with the default configuration and the incident is logged, instead of the overlay failing to load
+
+### Requirement: Legacy gamepad device profile is ignored
+A `gamepad.deviceProfile` value saved by an older app version SHALL be ignored and SHALL NOT affect gamepad behavior or the settings UI. The rest of the saved gamepad section SHALL load unchanged.
+
+#### Scenario: Config saved with a device profile
+- **WHEN** a config carrying `gamepad.deviceProfile` is loaded
+- **THEN** the value is ignored, the settings page shows no profile selector, and the button intents, combos, timings and dead-zone are kept as saved

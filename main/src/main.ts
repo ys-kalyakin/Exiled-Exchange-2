@@ -195,9 +195,6 @@ let tray: AppTray;
               cfg.logKeys,
               cfg.restoreClipboard,
             );
-            // fork: gamepad support — re-create the Gamepad instance when the
-            // user switched the device profile (no-op while unchanged)
-            shortcuts?.updateGamepadProfile(cfg.gamepadDeviceProfile);
             shortcuts?.updateDelay(cfg.initialDelay);
             gameLogWatcher.restart(cfg.clientLog ?? "", cfg.readClientLog);
             gameConfig.readConfig(cfg.gameConfig ?? "");

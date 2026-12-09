@@ -166,76 +166,67 @@ add the two options above.
 - Smoke test injection outside the game: `ydotool key 30:1 30:0`
   (press-and-release of the A key) into any text field.
 
-## 5. Gamepad (HID) access
+## 5. Gamepad access
 
-Gamepad support reads the controller directly through a `/dev/hidraw*` device
-node. Unlike the ydotool steps above, this is needed on **X11 and Wayland
-alike**. Without access to the node the pad does nothing in the app — no
-forwarded buttons, no combinations — while keyboard shortcuts keep working;
-the Gamepad settings page shows it as *Unavailable*, with the open failure
-(most often a permission error) as the cause.
+Gamepad support reads controllers through SDL2 (`gamepad-node`), which uses
+the kernel's evdev nodes (`/dev/input/event*`). This applies on **X11 and
+Wayland alike**; the app does not open HID devices directly. A graphical
+session normally grants the logged-in user access to those nodes through a
+systemd-logind `uaccess` ACL, so most KDE and GNOME setups need no extra rule.
+
+Without access the pad does nothing in the app — no forwarded buttons, no
+combinations — while keyboard shortcuts keep working. The Gamepad settings
+page shows it as *Unavailable* with a device-open cause (usually permissions).
 
 ### Supported controllers
 
-The app recognizes the device profiles shipped by its gamepad library, one of
-which is selected in the Gamepad settings page (8BitDo Pro 2 is the default):
+Support comes from SDL2's controller mapping database (2100+ controllers), not
+from a fixed profile list: Xbox, DualSense, Switch Pro and 8BitDo pads are
+mapped by name. The project has tested the 8BitDo Pro 2 over USB and Bluetooth;
+other recent SDL2-mapped controllers are expected to work but are not verified
+by the project. The 8BitDo Pro 3 USB receiver (`2dc8:3109`) still needs a
+hardware check against the bundled mapping database.
 
-| Controller | USB ID | Notes |
-| --- | --- | --- |
-| 8BitDo Pro 2 | `2dc8:6006` | Default profile; USB wired or Bluetooth |
-| Logitech F310 | `046d:c216` | Switch on the controller set to D (DirectInput) mode |
-| Logitech F710 | `046d:c219` | D (DirectInput) mode |
-| 8BitDo USB receiver | `2dc8:3109` | **Not yet supported** — needs a new profile in the gamepad library |
+### Check the event device access
 
-Other controllers (Xbox, DualSense, and the rest) are not yet supported.
-
-### Find your device's ID
-
-If you are not sure which ID your pad has, find it with standard tools —
-either in `lsusb` output:
+Find the pad's event node and check its permission ACL:
 
 ```sh
-lsusb | grep -i 8bitdo
-# Bus 001 Device 004: ID 2dc8:6006 8BitDo Pro 2
+grep -H . /sys/class/input/event*/device/name
+# /sys/class/input/event12/device/name:8BitDo Pro 2
+
+ls -l /dev/input/event12   # a trailing + means an ACL is set
+getfacl /dev/input/event12 # shows the user entry, if any
 ```
 
-or by matching the HID device nodes against the ID (the bus is `0003` for
-USB and `0005` for Bluetooth):
+If `getfacl` shows no entry for your user (only `user::` and `group::`), the
+session did not tag the device. Check its attributes:
 
 ```sh
-grep HID_ID /sys/class/hidraw/*/device/uevent
-# .../hidraw9/device/uevent:HID_ID=0005:00002DC8:00006006
+udevadm info -q property -n /dev/input/event12 | grep -E 'ID_INPUT_JOYSTICK|ID_VENDOR_ID|ID_MODEL_ID'
 ```
 
 ### Grant access with uaccess
 
-The recommended setup is a systemd `uaccess` rule, which grants the device to
-the logged-in user without touching groups. Create
-`/etc/udev/rules.d/70-exiled-exchange-2-gamepads.rules` with a line per
-device you use:
+Add an `input`-subsystem rule (not `hidraw`) for the pad's vendor/product ID.
+For the 8BitDo Pro 2:
 
 ```sh
-# 8BitDo Pro 2 (wired and Bluetooth)
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6006", TAG+="uaccess"
-# Logitech F310
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c216", TAG+="uaccess"
-# Logitech F710
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c219", TAG+="uaccess"
+sudo tee /etc/udev/rules.d/70-exiled-exchange-2-gamepads.rules >/dev/null <<'EOF'
+SUBSYSTEM=="input", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6006", TAG+="uaccess"
+EOF
 ```
 
-Then apply the rule, replug the pad (or reconnect Bluetooth), and restart
-Exiled Exchange 2 — the gamepad device is opened once per app start:
+Then reload the rules, trigger them, and reconnect the pad (or Bluetooth):
 
 ```sh
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-Verify the node became accessible: `ls -l /dev/hidraw*` shows a `+` at the
-end of the permission string (an access-control list entry for your user),
-e.g. `crw-rw----+ 1 root root … /dev/hidraw9`. After restarting the app, the
-Gamepad settings page switches from *Unavailable* to *Not connected* (pad
-unplugged) or *Connected* (pad found).
+Re-check `getfacl /dev/input/event12` — an entry for your user should appear —
+then restart Exiled Exchange 2. The Gamepad settings page switches from
+*Unavailable* to *Not connected* (pad unplugged) or *Connected* (pad found).
 
 ## Wayland limitations
 

@@ -1,11 +1,3 @@
-// fork: gamepad support — device profiles shipped by the gamepad-io package
-// (keys of its `gamepadConfigs`); the union lives here so the renderer config
-// and the host config share one definition
-export type GamepadDeviceProfile =
-  | "eightBitDoPro2"
-  | "logitechF310"
-  | "logitechF710";
-
 export interface HostConfig {
   shortcuts: ShortcutAction[];
   restoreClipboard: boolean;
@@ -21,9 +13,6 @@ export interface HostConfig {
   libraryOutputPath: string | null;
   initialDelay: number;
   hideOverlayOnBlur: boolean;
-  // fork: gamepad support — device profile for the Gamepad instance in main;
-  // optional for mergeability, main falls back to the eightBitDoPro2 default
-  gamepadDeviceProfile?: GamepadDeviceProfile;
 }
 
 export interface ShortcutAction {

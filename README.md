@@ -15,7 +15,7 @@ This fork adds **gamepad (controller) support** and a **native KDE Plasma 6 Wayl
 
 - Open the overlay with `R3 + RT` (price check) or `L3 + RT` (locked price check).
 - Navigate overlay windows with the d-pad: auto-repeat, popover handling, and a back chain on B that closes the topmost popover or window and unpins the overlay when nothing is left to close. The game keeps the B button while the overlay is closed.
-- Gamepad configuration in the settings UI. The 8BitDo Pro 2 profile is included; see [docs/gamepad-roadmap.md](./docs/gamepad-roadmap.md) for supported devices and plans.
+- Gamepad configuration in the settings UI. Controllers are recognized automatically through SDL2 (8BitDo Pro 2 tested); see [docs/gamepad-roadmap.md](./docs/gamepad-roadmap.md) for supported devices and plans.
 
 ### Linux support (X11 and KDE Plasma 6 Wayland)
 

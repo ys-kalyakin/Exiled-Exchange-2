@@ -490,6 +490,10 @@ export default defineComponent({
       clickPosition,
       isBrowserShown,
       iframeEl,
+      // the template string ref="checkedItem" resolves against this setup
+      // return: without the name here the ref stays null and the gamepad
+      // shortcut actions (X search, Y browser, LB preset) silently no-op
+      checkedItem,
       closePriceCheck,
       title,
       stableOrbCost,

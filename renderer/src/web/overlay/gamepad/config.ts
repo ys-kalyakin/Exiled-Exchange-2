@@ -1,6 +1,5 @@
 import { GAMEPAD_BUTTONS, GAMEPAD_BUTTON_INTENTS } from "./buttonMap";
 import type { GpIntent } from "./types";
-import type { GamepadDeviceProfile } from "@ipc/types";
 
 /**
  * Fork: gamepad support — shape of the `gamepad` config section and the
@@ -14,11 +13,6 @@ export interface GamepadConfig {
   stickDeadZone: number;
   /** Gamepad combo toggling the overlay, extending the `overlayKey` hotkey. */
   overlayCombo: string | null;
-  /**
-   * gamepad-io device profile the host creates its Gamepad instance from
-   * (main falls back to the default when this is missing).
-   */
-  deviceProfile: GamepadDeviceProfile;
 }
 
 export const defaultGamepadConfig = (): GamepadConfig => ({
@@ -33,7 +27,6 @@ export const defaultGamepadConfig = (): GamepadConfig => ({
   repeatIntervalMs: 80,
   stickDeadZone: 0.5,
   overlayCombo: null,
-  deviceProfile: "eightBitDoPro2",
 });
 
 /**
@@ -85,23 +78,6 @@ export function upgradeItemCheckCombo(config: {
   }
 }
 
-/**
- * Fills the gamepad section's device profile for configs saved before the
- * field existed (called from the configVersion 40 rung of `upgradeConfig` in
- * `renderer/src/web/Config.ts`). The default keeps the shipped behavior
- * (8BitDo Pro 2); every other gamepad setting is kept as saved. The section
- * itself is created by the configVersion 36 rung, which always ran for
- * configs at this version — a missing section is skipped, not recreated.
- */
-export function upgradeGamepadDeviceProfile(config: {
-  gamepad?: GamepadConfig;
-  widgets: Array<Record<string, unknown>>;
-}): void {
-  if (config.gamepad && config.gamepad.deviceProfile === undefined) {
-    config.gamepad.deviceProfile = "eightBitDoPro2";
-  }
-}
-
 if (import.meta.vitest) {
   const { it, expect } = import.meta.vitest;
 
@@ -112,7 +88,6 @@ if (import.meta.vitest) {
     expect(gamepad.repeatIntervalMs).toBe(80);
     expect(gamepad.stickDeadZone).toBe(0.5);
     expect(gamepad.overlayCombo).toBeNull();
-    expect(gamepad.deviceProfile).toBe("eightBitDoPro2");
     expect(gamepad.buttonIntents.DPAD_DOWN).toEqual({
       kind: "move",
       axis: "row",

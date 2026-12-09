@@ -9,6 +9,7 @@
     "lint": "eslint src",
     "fix": "eslint src --fix",
     "check-types": "tsc --noemit",
+    "test": "vitest",
     "format": "prettier . --write "
   },
   "author": {
@@ -22,8 +23,7 @@
   "dependencies": {
     "dbus-next": "^0.10.2",
     "electron-overlay-window-next": "0.1.0",
-    "gamepad-io": "^0.3.2",
-    "node-hid": "^3.3.0",
+    "gamepad-node": "^1.5.0",
     "uiohook-napi": "1.5.x"
   },
   "devDependencies": {
@@ -39,6 +39,7 @@
     "ini": "^6.0.0",
     "prettier": "3.4.2",
     "typescript": "5.9.x",
+    "vitest": "^4.1.11",
     "ws": "^8.16.0"
   },
   "optionalDependencies": {
@@ -54,6 +55,7 @@
     "yauzl": "^3.3.1"
   },
   "allowScripts": {
+    "@kmamal/sdl@0.11.13": true,
     "electron@44.9.3": true,
     "electron-overlay-window@4.1.0": true,
     "electron-winstaller@5.4.0": true,

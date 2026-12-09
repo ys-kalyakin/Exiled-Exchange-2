@@ -6,7 +6,12 @@ validated it on KDE Plasma 6 Wayland with an 8BitDo pad.
 
 ## Current state (v1)
 
-- Global gamepad hotkeys (`gamepad-io`, combos on `ShortcutAction.gamepadCombo`).
+- Global gamepad hotkeys (`gamepad-node` over SDL2, combos on
+  `ShortcutAction.gamepadCombo`). Controllers are mapped automatically and
+  hot-plugged; one active pad is used, preferring an SDL-recognized controller
+  over a generic joystick.
+- No per-device setup: SDL reads `/dev/input/event*`, which the graphical
+  session normally grants through its uaccess ACL.
 - In-window navigation for the price check window: two-level roving focus
   (`data-gp-row` markers), dpad + A + B, auto-repeat, popover-aware back chain,
   focus layering via WidgetManager, shared intent layer (gamepad IPC + keyboard).
@@ -23,24 +28,27 @@ validated it on KDE Plasma 6 Wayland with an 8BitDo pad.
   files (`renderer/src/web/overlay/gamepad/`, `main/src/shortcuts/` gamepad
   blocks, `ipc/types.ts` additions).
 - Every phase keeps the OpenSpec specs (`gamepad-navigation`,
-  `shortcut-hotkeys`) in sync via `/opsx:propose` → `/opsx:apply` → `/opsx:archive`.
+  `shortcut-hotkeys`) in sync via `openspec-propose` → `openspec-apply-change` →
+  `openspec-archive-change`.
 
 ## Phase 1 — Device coverage and reliability (near term)
 
-1. **Pro 3 receiver profile.** The Pro 3 receiver (USB `2dc8:3109`) is not
-   matched by the `eightBitDoPro2` profile (`2dc8:6006`); the app only sees
-   the pad when it is connected over Bluetooth. Build a Pro 3 profile
-   (gamepad-io-helper) and support multiple candidate profiles.
-2. **Multi-device and hot-plug.** `Shortcuts` holds a single `Gamepad`
-   instance bound to one VID/PID. Support N devices, hot-plug (the library
-   already retries), and a "gamepad connected" indicator in the settings UI.
-3. **HID access guide.** Document udev/uaccess requirements for `/dev/hidraw*`
-   per desktop (KDE uaccess covers joysticks; receivers may not be tagged).
+1. **Hardware regression on SDL.** v1 used an event-based HID library; re-run
+   the button, combo, capture, stick and hot-plug matrix on Windows (primary) and Linux
+   X11/Wayland with the 8BitDo Pro 2 over USB and Bluetooth. Check the Pro 3
+   receiver (`2dc8:3109`) against the bundled SDL mapping database and record
+   whether SDL recognizes it.
+2. **Full button-matrix test.** v1 exercised A/B/RB/SELECT/dpad/R3/RT over
+   Bluetooth; verify LT, L3, START, X, Y and both stick clicks with live SDL
+   input.
+3. **evdev access guide.** The setup docs cover `/dev/input/event*` uaccess;
+   verify on desktops that do not tag the event devices and extend the guide
+   with the distro-specific rule.
 4. **Platform verification.** X11 spot-check and a Windows build + manual
-   regression (HID stack differs; event bus transport is platform-independent).
-5. **Full button-matrix test.** v1 exercised A/B/RB/SELECT/dpad/R3/RT over
-   Bluetooth; verify LT, L3, START, X, Y against the profile pin map
-   (`gamepad-io-helper` live capture).
+   regression (the SDL backend differs per platform; event bus transport is
+   platform-independent).
+5. **Simultaneous multi-pad (optional).** One active pad today by design; a
+   future feature would need per-pad combo scoping.
 
 ## Phase 2 — Configuration and UX polish
 
@@ -88,7 +96,8 @@ and therefore not row-navigable (B still closes it).
    trade webview stays excluded until then.
 2. **On-screen keyboard** for text inputs (search fields, numeric entry
    without a physical keyboard) — the largest standalone feature.
-3. **Rumble/haptic feedback** on overlay activation (HID output reports).
+3. **Rumble/haptic feedback** on overlay activation (SDL haptics through
+   gamepad-node).
 4. **Virtual cursor** mode as a fallback for unmarked UI (explicitly
    rejected for v1; keep as a last-resort escape hatch).
 
@@ -99,6 +108,10 @@ and therefore not row-navigable (B still closes it).
   `item-text` to the overlay client explicitly, or dropping `last-active`.
 - Proton/Wayland writes the first clipboard copy after idle late (>1.9 s);
   the poll window is 5 s now (HostClipboard). Watch for further timeouts.
+- `gamepad-node` is ESM-only and external to the CJS main bundle (loaded with
+  a dynamic import); it reads its SDL mapping database relative to the package,
+  so do not bundle it. The `@kmamal/sdl` install script downloads the SDL
+  binaries; packaged builds must keep them unpacked from the asar.
 - Upstream filter components carry `data-gp-row` attributes and a
   `detail === 0` activation guard (`FilterModifier.toggleFilter`) — re-check
   both after upstream merges.

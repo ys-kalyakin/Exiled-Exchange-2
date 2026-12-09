@@ -24,6 +24,11 @@ export class OverlayWindow {
   private isOverlayKeyUsed = false;
   private shouldShowOverlay = true;
   private hideOverlayOnBlur = false;
+  // fork: gamepad support — when set, the OS focus return goes through the
+  // deferrer so a held pad button is released first; the generation cancels
+  // a stale pending return when the overlay is activated again
+  private gameFocusDeferrer?: (focus: () => void) => void;
+  private focusGeneration = 0;
 
   constructor(
     private server: ServerEvents,
@@ -93,6 +98,11 @@ export class OverlayWindow {
     });
   }
 
+  /** Fork: gamepad support — defers the OS focus return while pad buttons are held. */
+  setGameFocusDeferrer(deferrer: (focus: () => void) => void) {
+    this.gameFocusDeferrer = deferrer;
+  }
+
   loadAppPage(port: number) {
     const url =
       process.env.VITE_DEV_SERVER_URL || `http://localhost:${port}/index.html`;
@@ -112,6 +122,7 @@ export class OverlayWindow {
 
   assertOverlayActive = () => {
     if (!this.isInteractable) {
+      this.focusGeneration += 1;
       this.isInteractable = true;
 
       this.onOverlayActive();
@@ -123,11 +134,22 @@ export class OverlayWindow {
 
   assertGameActive = () => {
     if (this.isInteractable) {
+      const generation = this.focusGeneration;
       this.isInteractable = false;
-      OverlayController.focusTarget();
       this.poeWindow.isActive = true;
 
       this.onGameActive();
+
+      const focus = () => {
+        if (generation === this.focusGeneration) {
+          OverlayController.focusTarget();
+        }
+      };
+      if (this.gameFocusDeferrer) {
+        this.gameFocusDeferrer(focus);
+      } else {
+        focus();
+      }
     }
   };
 

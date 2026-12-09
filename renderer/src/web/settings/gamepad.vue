@@ -1,22 +1,9 @@
 <template>
   <div class="max-w-md p-2">
     <div class="mb-4">
-      <div class="flex-1 mb-1">{{ t(":gamepad.device_profile") }}</div>
-      <select
-        v-model="deviceProfile"
-        class="p-1 rounded bg-gray-700 w-52 font-poe"
-      >
-        <option
-          v-for="profile of profiles"
-          :key="profile.id"
-          :value="profile.id"
-        >
-          {{ profile.label }}
-        </option>
-      </select>
       <!-- connection state of the selected pad; hidden until the first
            status arrives (main replays it when the settings window opens) -->
-      <div v-if="status" class="mt-1 text-xs" :class="statusClass">
+      <div v-if="status" class="text-xs" :class="statusClass">
         {{ t(`:gamepad.status_${status.state}`) }}
         <template v-if="status.state === 'unavailable' && status.cause">
           — {{ status.cause }}
@@ -102,23 +89,11 @@ import {
   GAMEPAD_BUTTON_INTENTS,
 } from "../overlay/gamepad/buttonMap";
 import type { GpAction, GpIntent } from "../overlay/gamepad/types";
-import type { GamepadDeviceProfile, IpcEventPayload } from "@ipc/types";
+import type { IpcEventPayload } from "@ipc/types";
 
 import UiCheckbox from "@/web/ui/UiCheckbox.vue";
 
 const props = defineProps(configProp());
-
-// device profiles shipped by gamepad-io; main creates its Gamepad instance
-// from the selected one when the settings are saved (host config)
-const profiles: Array<{ id: GamepadDeviceProfile; label: string }> = [
-  { id: "eightBitDoPro2", label: "8BitDo Pro 2" },
-  { id: "logitechF310", label: "Logitech F310" },
-  { id: "logitechF710", label: "Logitech F710" },
-];
-const deviceProfile = configModelValue(
-  () => props.config.gamepad,
-  "deviceProfile",
-);
 
 // connection state of the selected pad; main replays the current status
 // when the settings window opens, so the line is live from the start

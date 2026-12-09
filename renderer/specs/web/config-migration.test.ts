@@ -119,33 +119,27 @@ describe("Config migration robustness (missing widgets / malformed config)", () 
   });
 });
 
-describe("Config migration v40 (gamepad device profile)", () => {
-  it("fills the device profile default into a config saved without it", () => {
-    // a config saved by the previous release: gamepad section present, no
-    // deviceProfile field yet
+describe("Config migration v40 (retired gamepad device profile)", () => {
+  it("leaves a saved legacy device profile untouched and keeps the rest", () => {
     const config = defaultConfig();
     config.configVersion = 39;
-    delete (config.gamepad as Partial<typeof config.gamepad>).deviceProfile;
+    // a config saved by the previous release: the field no longer exists in
+    // the shape, but old files can still carry it
+    (config.gamepad as unknown as Record<string, unknown>).deviceProfile =
+      "logitechF310";
     config.gamepad.repeatDelayMs = 250;
 
     const migrated = upgradeConfig(config);
 
     expect(migrated.configVersion).toBe(40);
-    expect(migrated.gamepad.deviceProfile).toBe("eightBitDoPro2");
-    // the rest of the gamepad section is kept as saved
+    // ignored in place: the migration neither reads nor rewrites it
+    expect(
+      (migrated.gamepad as unknown as Record<string, unknown>).deviceProfile,
+    ).toBe("logitechF310");
     expect(migrated.gamepad.repeatDelayMs).toBe(250);
   });
 
-  it("keeps a user-selected profile and the fresh default carries it", () => {
-    const config = defaultConfig();
-    config.configVersion = 39;
-    config.gamepad.deviceProfile = "logitechF310";
-
-    const migrated = upgradeConfig(config);
-
-    expect(migrated.configVersion).toBe(40);
-    expect(migrated.gamepad.deviceProfile).toBe("logitechF310");
-
-    expect(defaultConfig().gamepad.deviceProfile).toBe("eightBitDoPro2");
+  it("fresh default config has no device profile field", () => {
+    expect("deviceProfile" in defaultConfig().gamepad).toBe(false);
   });
 });

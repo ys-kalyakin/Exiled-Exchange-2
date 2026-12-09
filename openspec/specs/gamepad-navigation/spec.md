@@ -6,7 +6,7 @@ Delivers raw gamepad button events from the main process (`main/src/shortcuts/Sh
 ## Requirements
 
 ### Requirement: Gamepad event forwarding while overlay is active
-While the overlay is in the interactive (active) state, main SHALL forward gamepad button press and release events to connected clients as a `MAIN->CLIENT::gamepad-input` event carrying the raw button name and the phase (`down` or `up`). While the overlay is not active, no button events SHALL be forwarded. Buttons that participate in a registered shortcut combination SHALL NOT be forwarded, except while gamepad capture mode is active (see the shortcut-hotkeys specification).
+While the overlay is in the interactive (active) state, main SHALL forward gamepad button press and release events to connected clients as a `MAIN->CLIENT::gamepad-input` event carrying the raw button name and the phase (`down` or `up`). While the overlay is not active, no button events SHALL be forwarded. Registered shortcut combinations ("modifier + action key", the modifier being the first listed button) SHALL NOT block their action keys from being forwarded: an action key SHALL be forwarded while its modifier is not held, and SHALL NOT be forwarded while its modifier is held (the combination is being assembled). A combination's action SHALL fire only when the assembly was modifier-first; if an action key was pressed before its modifier, the single-press delivery has already happened and the combination action SHALL be suppressed for that assembly. During gamepad capture mode all buttons SHALL be forwarded regardless (see the shortcut-hotkeys specification).
 
 #### Scenario: D-pad press with active overlay
 - **WHEN** the overlay is active and the user presses the d-pad down button
@@ -16,12 +16,28 @@ While the overlay is in the interactive (active) state, main SHALL forward gamep
 - **WHEN** the overlay is in pass-through state and the user presses any non-combo gamepad button
 - **THEN** no gamepad-input event is emitted
 
+#### Scenario: Action key pressed alone
+- **WHEN** the overlay is active and the user presses the action key of a registered combination (for example `X` of `R3 + X`) while its modifier is not held
+- **THEN** the press and release are forwarded as gamepad-input events, so the button's overlay shortcut (search) executes
+
+#### Scenario: Action key pressed while its modifier is held
+- **WHEN** the user holds the modifier (`R3`) and then presses the action key (`X`) of a registered combination
+- **THEN** the action key's press is not forwarded, and the combination fires (for example the item-check widget opens)
+
+#### Scenario: Reverse-order assembly suppresses the combination
+- **WHEN** the user presses the action key (`X`) first and then the modifier (`R3`) so the combination assembles in reverse order
+- **THEN** the action key's single-press delivery was already forwarded and the combination's action is suppressed, so exactly one action results
+
+#### Scenario: Combination assembled modifier-first still fires after reverse-order test
+- **WHEN** the modifier is held and the action key is pressed again after a released chord
+- **THEN** the combination fires again (repeat chords keep working)
+
 #### Scenario: Combo participant button
 - **WHEN** the user presses a button that is part of a registered gamepad combination (for example `RT` of `R3 + RT`)
-- **THEN** that button's press and release are not forwarded as gamepad-input events
+- **THEN** the button is forwarded when its modifier is not held (it keeps its overlay shortcut role), and is not forwarded while the modifier is held (the chord is being assembled and will fire)
 
 #### Scenario: Combo participant during capture mode
-- **WHEN** gamepad capture mode is enabled (settings window shown) and the user presses `RT`
+- **WHEN** gamepad capture mode is enabled (settings window shown) and the user presses any button that participates in a combination
 - **THEN** the press and release are forwarded as gamepad-input events despite participating in a combination
 
 ### Requirement: Shared navigation intent layer
@@ -173,7 +189,6 @@ On the B button, the topmost open popover SHALL close first. Otherwise the B but
 - **WHEN** the widget menu's add-widget popover is open and the user presses B
 - **THEN** the popover closes and the menu stays shown
 
-
 ### Requirement: Gamepad opening of the map check widget
 The item-check widget (map check and plain item info) SHALL be openable from the pad: its widget config carries a gamepad combo (bound through the hotkey editor, non-empty by default) that copies the item under the cursor the same way as its keyboard hotkey. When the copy is triggered by the gamepad combo, the overlay SHALL become interactable, so the pad can navigate the shown widget immediately. The keyboard-triggered flow SHALL keep its current focus behavior.
 
@@ -233,6 +248,13 @@ The navigation layer SHALL support shortcut action intents besides movement, act
 #### Scenario: Button mapped to none
 - **WHEN** a button is assigned none in the configuration and the user presses it while the overlay is active
 - **THEN** no intent is produced and nothing happens
+
+### Requirement: Shortcut actions follow the hint bar
+A shortcut button SHALL perform its advertised action in every state in which the hint bar shows it and the equivalent mouse control is available. Shortcut actions SHALL not depend on unrelated UI state such as component reference bindings.
+
+#### Scenario: X executes Search after the search was reset
+- **WHEN** the search has been reset to the Search-button state (for example after changing filters or a fresh item of the same type is shown) and the user presses X
+- **THEN** the search executes with the current filters, replacing the Search button with the results view, without any mouse use
 
 ### Requirement: Left stick navigation
 While the overlay is active, left-stick deflection beyond the configured dead-zone SHALL produce the same directional intents as the corresponding d-pad direction, re-triggering while the stick stays deflected past the dead-zone. Returning the stick inside the dead-zone SHALL stop the movement.
@@ -305,3 +327,26 @@ The hint bar's gamepad mode SHALL list the buttons with their configured intents
 #### Scenario: Keyboard hints are fixed
 - **WHEN** the bar shows keyboard hints
 - **THEN** it lists the arrow keys as movement and Enter as activation, regardless of configuration
+
+### Requirement: Deferred game focus after a gamepad back press
+While the overlay is active and the back chain unpins or closes it in response to a gamepad button, the main process SHALL return focus to the game only after every gamepad button held at that moment is released. The overlay SHALL become pass-through immediately. A short safety timeout SHALL return focus if the releases are not observed, and activating the overlay again before the focus return SHALL cancel the pending focus.
+
+#### Scenario: B closes the overlay while held
+- **WHEN** the overlay is active with no closeable popover or window and the user presses B
+- **THEN** the overlay becomes pass-through immediately and the game regains focus only after B is released
+
+#### Scenario: Game does not receive the closing press
+- **WHEN** the game regains focus after the deferred return
+- **THEN** it did not process the B press that closed the overlay, so the in-game inventory is unchanged
+
+#### Scenario: Close with no gamepad button held
+- **WHEN** the overlay is closed by a keyboard or mouse action while no gamepad button is held
+- **THEN** the game regains focus immediately
+
+#### Scenario: Release is not observed
+- **WHEN** the safety timeout expires before all held gamepad buttons are released
+- **THEN** the game regains focus anyway
+
+#### Scenario: Overlay reactivated while focus is pending
+- **WHEN** the overlay is activated again before the deferred focus return
+- **THEN** the pending return is canceled and the overlay keeps focus

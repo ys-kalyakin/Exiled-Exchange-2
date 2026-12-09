@@ -347,7 +347,6 @@ if (import.meta.vitest) {
           repeatIntervalMs: 80,
           stickDeadZone: 0.5,
           overlayCombo: null,
-          deviceProfile: "eightBitDoPro2",
         }),
       });
 
@@ -467,7 +466,6 @@ if (import.meta.vitest) {
         repeatIntervalMs: 80,
         stickDeadZone: 0.5,
         overlayCombo: null,
-        deviceProfile: "eightBitDoPro2",
       }),
     });
 
@@ -489,7 +487,6 @@ if (import.meta.vitest) {
         repeatIntervalMs: 80,
         stickDeadZone: 0.5,
         overlayCombo: null,
-        deviceProfile: "eightBitDoPro2",
       }),
     });
 
@@ -512,7 +509,6 @@ if (import.meta.vitest) {
         repeatIntervalMs: 50,
         stickDeadZone: 0.5,
         overlayCombo: null,
-        deviceProfile: "eightBitDoPro2",
       }),
     });
 
@@ -537,7 +533,6 @@ if (import.meta.vitest) {
         repeatIntervalMs: 50,
         stickDeadZone: 0.5,
         overlayCombo: null,
-        deviceProfile: "eightBitDoPro2",
       }),
     });
 
@@ -607,7 +602,6 @@ if (import.meta.vitest) {
         repeatIntervalMs: 80,
         stickDeadZone: 0.9,
         overlayCombo: null,
-        deviceProfile: "eightBitDoPro2",
       }),
     });
 
@@ -630,7 +624,6 @@ if (import.meta.vitest) {
         repeatIntervalMs: 80,
         stickDeadZone: 0.5,
         overlayCombo: null,
-        deviceProfile: "eightBitDoPro2",
       }),
     });
 

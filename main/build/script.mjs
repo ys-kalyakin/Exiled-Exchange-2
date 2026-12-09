@@ -28,7 +28,7 @@ const mainContext = await esbuild.context({
     "uiohook-napi",
     "electron-overlay-window-next",
     "electron-overlay-window",
-    "node-hid",
+    "gamepad-node",
     "@sensslen/node-gamepad",
     "dbus-next",
   ],
@@ -39,6 +39,9 @@ const mainContext = await esbuild.context({
     "process.env.VITE_DEV_SERVER_URL": isDev
       ? '"http://localhost:5173"'
       : "null",
+    // colocated vitest blocks (import.meta.vitest) are dev/test-only and
+    // would otherwise warn about import.meta in the CJS output
+    "import.meta.vitest": isDev ? "import.meta.vitest" : "undefined",
   },
   plugins: isDev
     ? [

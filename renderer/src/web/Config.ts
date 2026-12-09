@@ -12,7 +12,6 @@ import type { GamepadConfig } from "./overlay/gamepad/config";
 import {
   defaultGamepadConfig,
   upgradeGamepadConfig,
-  upgradeGamepadDeviceProfile,
   upgradeItemCheckCombo,
 } from "./overlay/gamepad/config";
 
@@ -749,9 +748,8 @@ export function upgradeConfig(_config: Config): Config {
   }
 
   if (config.configVersion < 40) {
-    // NOTE: fork: gamepad support (add-gamepad-device-support)
-    upgradeGamepadDeviceProfile(config);
-
+    // 40 held the retired gamepad device-profile migration; advance the
+    // version so earlier rungs do not re-run. Do not reuse 40.
     config.configVersion = 40;
   }
   /* eslint-enable */
@@ -896,7 +894,5 @@ function getConfigForHost(): HostConfig {
     libraryOutputPath: library.libraryOutputPath,
     initialDelay: priceCheck.initialDelay,
     hideOverlayOnBlur: config.hideOverlayOnBlur,
-    // fork: gamepad support — device profile for the host's Gamepad instance
-    gamepadDeviceProfile: config.gamepad.deviceProfile,
   };
 }

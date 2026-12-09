@@ -12,7 +12,6 @@ import { WidgetAreaTracker } from "../windowing/WidgetAreaTracker";
 import { HostClipboard } from "./HostClipboard";
 import type {
   ShortcutAction,
-  GamepadDeviceProfile,
   IpcEventPayload,
 } from "../../../ipc/types";
 import type { Logger } from "../RemoteLogger";
@@ -21,12 +20,16 @@ import type { GameWindow } from "../windowing/GameWindow";
 import type { GameConfig } from "../host-files/GameConfig";
 import type { ServerEvents } from "../server";
 import {
-  Gamepad,
-  gamepadConfigs,
-  GamepadButton,
-  GamepadEvent,
-  type StickValue,
-} from "gamepad-io";
+  comboActionFires,
+  createGamepadForwardState,
+  isGamepadButtonForwarded,
+  parseGamepadCombos,
+  recordGamepadPress,
+  recordGamepadRelease,
+  type GamepadCombo,
+} from "./gamepad-forward";
+import { createGameFocusGate } from "./gamepad-focus";
+import { GamepadAdapter } from "./gamepad-node-adapter";
 
 type UiohookKeyT = keyof typeof UiohookKey;
 const UiohookToName = Object.fromEntries(
@@ -45,22 +48,22 @@ export class Shortcuts {
   private injector = getInjector();
   private areaTracker: WidgetAreaTracker;
   private clipboard: HostClipboard;
-  private gamepad: Gamepad;
-  // fork: gamepad support — a gamepad init failure (missing udev/HID access,
-  // common on Linux) must not abort startup: keyboard shortcuts keep working
-  // and gamepad combinations are unavailable instead
-  private gamepadAvailable = true;
-  // fork: gamepad support — the configured device profile (from the host
-  // config); the Gamepad instance is (re-)created from it
-  private gamepadProfile: GamepadDeviceProfile = "eightBitDoPro2";
+  private gamepad: GamepadAdapter;
   // fork: gamepad support — last reported connection state, replayed when
   // the settings window opens so the page shows the live state
   private gamepadStatus?: IpcEventPayload<"MAIN->CLIENT::gamepad-status">;
-  // gamepad listeners follow the instance (constructor and profile switches
-  // via attachGamepadHandlers); register() only (re)maps combinations, so
-  // game focus cycles never stack handlers
+  // register() only (re)maps combinations on the adapter, so game focus
+  // cycles never stack anything
   private gamepadComboActions = new Map<string, ShortcutAction>();
-  private gamepadComboButtons = new Set<string>();
+  // fork: gamepad support — parsed combinations for modifier-first
+  // arbitration: combo-member shortcut buttons are forwarded while their
+  // modifier is not held, and a reverse-order assembly suppresses the combo
+  // action (see gamepad-forward.ts)
+  private gamepadCombos = new Map<string, GamepadCombo>();
+  private gamepadForwardState = createGamepadForwardState();
+  // fork: gamepad support — the game focus waits for the release of the
+  // button that closed the overlay, so the game does not process that press
+  private gameFocusGate = createGameFocusGate();
   // fork: gamepad support — while the settings window is shown, combo
   // participants are forwarded too, so the binding UI can record them
   private gamepadCapture = false;
@@ -92,10 +95,13 @@ export class Shortcuts {
     this.areaTracker = new WidgetAreaTracker(server, overlay);
     this.clipboard = new HostClipboard(logger);
 
-    this.gamepad = this.createGamepad(this.gamepadProfile);
-    this.attachGamepadHandlers();
-    this.startGamepad();
+    this.gamepad = this.createGamepad();
+    this.overlay.setGameFocusDeferrer((focus) => {
+      this.deferGameFocus(focus);
+    });
     this.gamepadCaptureSubscription();
+    // lazy backend load: a failure is reported as unavailable, not thrown
+    void this.gamepad.start();
     this.logKeys = true;
 
     this.poeWindow.on("active-change", (isActive) => {
@@ -157,116 +163,59 @@ export class Shortcuts {
     this.clipboard.updateDelay(delay);
   }
 
-  /** Fork: gamepad support — creates the Gamepad instance for a profile. */
-  private createGamepad(profile: GamepadDeviceProfile): Gamepad {
-    // surface gamepad-io connection problems (device search, HID open
-    // failures): they are silent otherwise and expensive to diagnose
-    return new Gamepad(gamepadConfigs[profile], {
-      log: (message) => {
-        this.logger.write(`debug [Shortcuts] [gamepad-io] ${message}`);
+  /** Fork: gamepad support — builds the SDL-backed adapter callbacks. */
+  private createGamepad(): GamepadAdapter {
+    return new GamepadAdapter({
+      onStatus: (state, cause) => {
+        this.logger.write(
+          `info [Shortcuts] gamepad ${state}${cause ? `: ${cause}` : ""}`,
+        );
+        this.sendGamepadStatus({ state, cause });
+        // a disconnected or impaired pad cannot hold a button down anymore
+        if (state !== "connected") this.gameFocusGate.setHeld(false);
+      },
+      onButton: (button, phase) => {
+        // held buttons and press order drive the modifier-first arbitration
+        // (see gamepad-forward.ts); B is not intercepted globally: while the
+        // overlay is passive the button belongs to the game, when it is
+        // active it is forwarded for the in-window back chain
+        if (phase === "down") {
+          recordGamepadPress(this.gamepadForwardState, button);
+        } else {
+          recordGamepadRelease(this.gamepadForwardState, button);
+        }
+        this.gameFocusGate.setHeld(this.gamepadForwardState.held.size > 0);
+        this.forwardGamepadButton(button, phase);
+      },
+      onCombo: (combo, phase) => {
+        // while the settings window records combos, the raw buttons are the
+        // binding input; registered combinations must not fire their actions
+        if (this.gamepadCapture) return;
+        // a reverse-order assembly already delivered the single-press action
+        // of a combo-member shortcut button
+        if (this.comboActionSuppressed(combo)) return;
+        const entry = this.gamepadComboActions.get(combo);
+        if (!entry) return;
+        if (phase === "down") {
+          this.handleHotkey(entry, "gamepad");
+        } else if (
+          entry.action.type === "copy-item" &&
+          entry.action.focusOverlay === false
+        ) {
+          // pin (not toggle): the item copy already ran while the overlay was
+          // passive; toggling would unpin an already active overlay
+          this.overlay.assertOverlayActive();
+        }
+      },
+      onAxis: (x, y) => {
+        this.forwardGamepadAxis(x, y);
       },
     });
   }
 
-  /**
-   * Fork: gamepad support. Event subscriptions belong to the instance and
-   * are (re-)attached whenever it is replaced — in the constructor and on
-   * device-profile switches. Attached before start() so no event is missed.
-   */
-  private attachGamepadHandlers() {
-    this.gamepad.on(GamepadEvent.CONNECTED, () => {
-      this.logger.write("info [Shortcuts] gamepad connected");
-      this.sendGamepadStatus({ state: "connected" });
-    });
-    this.gamepad.on(GamepadEvent.DISCONNECTED, () => {
-      this.logger.write("info [Shortcuts] gamepad disconnected");
-      this.sendGamepadStatus({ state: "disconnected" });
-    });
-    this.gamepad.on(GamepadEvent.COMBO_DOWN, (name: string) => {
-      // while the settings window records combos, the raw buttons are the
-      // binding input; registered combinations must not fire their actions
-      if (this.gamepadCapture) return;
-      const entry = this.gamepadComboActions.get(name);
-      if (entry) {
-        this.handleHotkey(entry, "gamepad");
-      }
-    });
-    this.gamepad.on(GamepadEvent.COMBO_UP, (name: string) => {
-      if (this.gamepadCapture) return;
-      const entry = this.gamepadComboActions.get(name);
-      if (
-        entry?.action.type === "copy-item" &&
-        entry.action.focusOverlay === false
-      ) {
-        // pin (not toggle): the item copy already ran while the overlay was
-        // passive; toggling would unpin an already active overlay
-        this.overlay.assertOverlayActive();
-      }
-    });
-    this.gamepad.on(GamepadEvent.DOWN, (button: GamepadButton) => {
-      // B is not intercepted globally: while the overlay is passive the
-      // button belongs to the game; when it is active, B is forwarded to
-      // the renderer for the in-window back chain
-      this.forwardGamepadButton(button, "down");
-    });
-    this.gamepad.on(GamepadEvent.UP, (button: GamepadButton) => {
-      this.forwardGamepadButton(button, "up");
-    });
-    // fork: gamepad support — left stick deflection for stick navigation
-    this.gamepad.on(
-      GamepadEvent.MOVE,
-      (stickName: GamepadButton, position: StickValue) => {
-        this.forwardGamepadAxis(stickName, position);
-      },
-    );
-  }
-
-  /**
-   * Fork: gamepad support. Starts the current Gamepad instance; a failure
-   * (missing udev/HID access, common on Linux) downgrades gamepad support
-   * to unavailable instead of aborting startup, and the outcome is reported
-   * to the renderer as the initial connection status.
-   */
-  private startGamepad() {
-    try {
-      this.gamepad.start();
-      this.gamepadAvailable = true;
-      // started, no device opened yet; the CONNECTED event upgrades this
-      this.sendGamepadStatus({ state: "disconnected" });
-    } catch (err) {
-      this.gamepadAvailable = false;
-      const cause = err instanceof Error ? err.message : err;
-      this.logger.write(
-        `error [Shortcuts] gamepad init failed, gamepad support is unavailable: ${cause}`,
-      );
-      this.sendGamepadStatus({ state: "unavailable", cause: String(cause) });
-    }
-  }
-
-  /**
-   * Fork: gamepad support. Applies a device-profile change from the host
-   * config: stops and detaches the old Gamepad instance, creates one from
-   * the new profile, re-attaches all handlers and re-registers the current
-   * combinations. A no-op when the profile is unchanged (every host-config
-   * push carries the field).
-   */
-  updateGamepadProfile(profile: GamepadDeviceProfile | undefined) {
-    const next = profile ?? "eightBitDoPro2";
-    if (next === this.gamepadProfile) return;
-
-    this.gamepadProfile = next;
-    // stop() halts the connection loop and closes the device but leaves the
-    // EventEmitter listeners attached — remove them explicitly to not leak
-    this.gamepad.stop();
-    this.gamepad.removeAllListeners();
-    this.gamepad = this.createGamepad(next);
-    this.attachGamepadHandlers();
-    this.startGamepad();
-    if (this.gamepadAvailable) {
-      // the new instance has no combinations yet; register the current ones
-      // immediately instead of waiting for the next game-focus cycle
-      this.registerGamepadCombos();
-    }
+  /** Fork: gamepad support — defers focusing the game until pad buttons release. */
+  private deferGameFocus(focus: () => void) {
+    this.gameFocusGate.request(focus);
   }
 
   /** Fork: gamepad support — broadcasts the gamepad connection state. */
@@ -392,9 +341,9 @@ export class Shortcuts {
         action.action.type === "toggle-overlay",
     );
 
-    this.gamepadComboButtons = new Set(
+    this.gamepadCombos = parseGamepadCombos(
       this.actions.flatMap((entry) =>
-        entry.gamepadCombo ? entry.gamepadCombo.split(" + ") : [],
+        entry.gamepadCombo ? [entry.gamepadCombo] : [],
       ),
     );
 
@@ -410,9 +359,7 @@ export class Shortcuts {
   }
 
   private register() {
-    if (this.gamepadAvailable) {
-      this.registerGamepadCombos();
-    }
+    this.registerGamepadCombos();
     for (const entry of this.actions) {
       const isOk = globalShortcut.register(
         shortcutToElectron(entry.shortcut),
@@ -435,37 +382,17 @@ export class Shortcuts {
 
   /**
    * Fork: gamepad support. (Re)maps gamepad combinations for the current
-   * actions and removes stale registrations; skipped entirely when gamepad
-   * init failed.
+   * actions; the adapter evaluates the current map on every poll, so a
+   * rebind or clear takes effect immediately without stale registrations.
    */
   private registerGamepadCombos() {
+    this.gamepadComboActions.clear();
     for (const entry of this.actions) {
-      // register gamepad combo (idempotent: combinations persist across
-      // re-registrations, only the combo -> action mapping is refreshed)
       if (entry.gamepadCombo) {
-        if (!this.gamepad.getCombinations().includes(entry.gamepadCombo)) {
-          const keys = entry.gamepadCombo
-            .split(" + ")
-            .map((key) => key as GamepadButton);
-          this.gamepad.registerCombination(entry.gamepadCombo, keys);
-        }
         this.gamepadComboActions.set(entry.gamepadCombo, entry);
       }
     }
-
-    // fork: gamepad support — combinations are user-configurable now, so a
-    // rebind (or clear) must remove the stale registration, otherwise the
-    // old combo keeps firing forever
-    const currentCombos = new Set(
-      this.actions.flatMap((entry) =>
-        entry.gamepadCombo ? [entry.gamepadCombo] : [],
-      ),
-    );
-    for (const name of this.gamepad.getCombinations()) {
-      if (currentCombos.has(name)) continue;
-      this.gamepad.unregisterCombination(name);
-      this.gamepadComboActions.delete(name);
-    }
+    this.gamepad.setCombos(this.gamepadCombos);
   }
 
   private handleHotkey(
@@ -591,16 +518,40 @@ export class Shortcuts {
   }
 
   /**
-   * Fork: gamepad support. Forwards a raw gamepad button event to the
-   * renderer while the overlay is interactive. Buttons that participate in a
-   * registered combination have their own shortcut semantics and are not
-   * forwarded — except while capture mode is on (settings window shown), so
-   * the binding UI can record them.
+   * Fork: gamepad support. Whether a completed combination's action is
+   * suppressed for the current assembly: a reverse-order assembly (an action
+   * key pressed before its modifier) already delivered the member button's
+   * single-press action, so the combo action must not fire on top of it.
    */
-  private forwardGamepadButton(button: GamepadButton, phase: "down" | "up") {
-    if (!this.gamepadAvailable) return;
+  private comboActionSuppressed(name: string): boolean {
+    const parsed = this.gamepadCombos.get(name);
+    return (
+      parsed !== undefined &&
+      !comboActionFires(parsed, this.gamepadForwardState)
+    );
+  }
+
+  /**
+   * Fork: gamepad support. Forwards a raw gamepad button event to the
+   * renderer while the overlay is interactive. An action key of a registered
+   * combination is forwarded while its modifier is not held (it keeps its
+   * overlay shortcut role) and suppressed while the chord is being assembled;
+   * releases are always forwarded. During capture mode (settings window
+   * shown) every button is forwarded, so the binding UI can record them.
+   */
+  private forwardGamepadButton(button: string, phase: "down" | "up") {
     if (!this.overlay.isInteractable) return;
-    if (this.gamepadComboButtons.has(button) && !this.gamepadCapture) return;
+    if (
+      !isGamepadButtonForwarded(
+        button,
+        phase,
+        this.gamepadForwardState,
+        this.gamepadCombos,
+        this.gamepadCapture,
+      )
+    ) {
+      return;
+    }
 
     // on-rig diagnosis: shows whether presses are forwarded at all and under
     // which device button names
@@ -621,14 +572,12 @@ export class Shortcuts {
    * [-1, 1]) to the renderer while the overlay is interactive; the
    * dead-zone is applied renderer-side from the config.
    */
-  private forwardGamepadAxis(stickName: GamepadButton, position: StickValue) {
-    if (stickName !== GamepadButton.LEFT_STICK) return;
-    if (!this.gamepadAvailable) return;
+  private forwardGamepadAxis(x: number, y: number) {
     if (!this.overlay.isInteractable) return;
 
     this.server.sendEventTo("broadcast", {
       name: "MAIN->CLIENT::gamepad-axis",
-      payload: { x: position.x, y: position.y },
+      payload: { x, y },
     });
   }
 

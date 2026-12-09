@@ -5,7 +5,7 @@ import type { GpIntent } from "./types";
  * source for the `gamepad` config section (see `defaultConfig` in
  * `renderer/src/web/Config.ts`); dispatch-time lookup goes through the
  * config, not this constant.
- * Keys match the `GamepadButton` names from `gamepad-io`.
+ * Keys match the standard Gamepad API button names forwarded by main.
  */
 export const GAMEPAD_BUTTON_INTENTS: Record<string, GpIntent> = {
   DPAD_UP: { kind: "move", axis: "row", delta: -1 },
@@ -20,7 +20,7 @@ export const GAMEPAD_BUTTON_INTENTS: Record<string, GpIntent> = {
   RB: { kind: "action", action: "section" },
 };
 
-/** Every button of the `gamepad-io` Pro 2 profile, in a stable display order. */
+/** Every button the gamepad layer forwards, in a stable display order. */
 export const GAMEPAD_BUTTONS = [
   "DPAD_UP",
   "DPAD_DOWN",
