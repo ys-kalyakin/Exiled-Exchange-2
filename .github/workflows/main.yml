@@ -32,6 +32,21 @@ jobs:
         path: ./renderer/dist
         retention-days: 1
 
+  renderer-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24
+    - run: npm ci
+      working-directory: ./renderer
+    - run: npx playwright install --with-deps chromium
+      working-directory: ./renderer
+    - run: npm run test:ui
+      working-directory: ./renderer
+
   package:
     needs: renderer
     strategy:

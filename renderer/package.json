@@ -11,7 +11,9 @@
     "format": "prettier . --write ",
     "build": "vue-tsc --noEmit && vite build",
     "make-index-files": "node src/assets/make-index-files.mjs",
-    "test": "vitest"
+    "test": "vitest",
+    "test:ui": "playwright test",
+    "test:ui:headed": "playwright test --headed"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "6.x.x",
@@ -34,6 +36,7 @@
     "vuedraggable": "4.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@types/luxon": "^3.0.0",
     "@types/node": "^20.0.0",
     "@types/object-hash": "^3.0.0",

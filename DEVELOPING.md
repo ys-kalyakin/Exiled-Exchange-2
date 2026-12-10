@@ -34,6 +34,31 @@ cd renderer
 npm run format
 ```
 
+## Testing
+
+Renderer logic tests (Vitest):
+
+```shell
+cd renderer
+npm run test -- --run
+```
+
+Renderer UI tests (Playwright, headless Chromium):
+
+```shell
+cd renderer
+npx playwright install chromium # first run only
+npm run test:ui
+npm run test:ui:headed # with a visible browser
+```
+
+The UI suite starts the Vite dev server itself and emulates the main process in
+the browser: HTTP endpoints via Playwright routes, the `/events` WebSocket via
+`page.routeWebSocket`. It covers renderer UI and host events only; native
+Electron behavior (overlay attach, transparency, click-through, global hotkeys,
+clipboard, tray, updater, `<webview>`) is not exercised. Failures leave
+screenshots and traces under `renderer/test-results`.
+
 # How to build
 
 ```shell

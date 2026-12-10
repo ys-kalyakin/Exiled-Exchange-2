@@ -16,7 +16,7 @@
       "@ipc/*": ["../ipc/*"],
       "@specs/*": ["./specs/*"]
     },
-    "types": ["vite/client", "vitest/importMeta"],
+    "types": ["vite/client", "vitest/importMeta", "node"],
     "lib": ["esnext", "dom", "dom.iterable"]
   },
   "include": [
@@ -24,7 +24,9 @@
     "src/**/*.d.ts",
     "src/**/*.tsx",
     "src/**/*.vue",
-    "specs/**/*.ts"
+    "specs/**/*.ts",
+    "e2e/**/*.ts",
+    "playwright.config.ts"
   ],
   "references": [
     {
