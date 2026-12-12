@@ -52,7 +52,7 @@ describe("Config migration v39 (removed PoE1-only widgets)", () => {
   it("filters delve-grid and image-strip widgets from old configs", () => {
     const config = upgradeConfig(configWithRemovedWidgets());
 
-    expect(config.configVersion).toBe(40);
+    expect(config.configVersion).toBe(41);
     expect(
       config.widgets.some(
         (w) => w.wmType === "delve-grid" || w.wmType === "image-strip",
@@ -64,7 +64,7 @@ describe("Config migration v39 (removed PoE1-only widgets)", () => {
   it("fresh default config is at the migrated version without removed widgets", () => {
     const config = defaultConfig();
 
-    expect(config.configVersion).toBe(40);
+    expect(config.configVersion).toBe(41);
     expect(
       config.widgets.some(
         (w) => w.wmType === "delve-grid" || w.wmType === "image-strip",
@@ -97,7 +97,7 @@ describe("Config migration robustness (missing widgets / malformed config)", () 
     expect(() => {
       migrated = upgradeConfig(config);
     }).not.toThrow();
-    expect(migrated!.configVersion).toBe(40);
+    expect(migrated!.configVersion).toBe(41);
     expect(migrated!.widgets.some((w) => w.wmType === "menu")).toBe(true);
   });
 
@@ -131,7 +131,7 @@ describe("Config migration v40 (retired gamepad device profile)", () => {
 
     const migrated = upgradeConfig(config);
 
-    expect(migrated.configVersion).toBe(40);
+    expect(migrated.configVersion).toBe(41);
     // ignored in place: the migration neither reads nor rewrites it
     expect(
       (migrated.gamepad as unknown as Record<string, unknown>).deviceProfile,

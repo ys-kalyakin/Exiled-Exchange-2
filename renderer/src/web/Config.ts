@@ -135,6 +135,8 @@ export function poeWebApi() {
       return "br.pathofexile.com";
     case "fr":
       return "fr.pathofexile.com";
+    case "th":
+      return "th.pathofexile.com";
   }
 }
 
@@ -166,7 +168,8 @@ export interface Config {
   logKeys: boolean;
   accountName: string;
   stashScroll: boolean;
-  language: "en" | "ru" | "cmn-Hant" | "ko" | "ja" | "de" | "es" | "pt" | "fr";
+  language:
+    "en" | "ru" | "cmn-Hant" | "ko" | "ja" | "de" | "es" | "pt" | "fr" | "th";
   preferredTradeSite: "default" | "www";
   realm: "pc-ggg" | "pc-garena";
   widgets: widget.Widget[];
@@ -174,14 +177,14 @@ export interface Config {
   showAttachNotification: boolean;
   overlayAlwaysClose: boolean;
   enableAlphas: boolean;
-  alphas: Array<"library">;
+  alphas: Array<"library" | "beta-coe">;
   tipsFrequency: TipsFrequency;
   readClientLog: boolean; // default to false, opt-in only
   gamepad: GamepadConfig; // fork: gamepad support
 }
 
 export const defaultConfig = (): Config => ({
-  configVersion: 40,
+  configVersion: 41,
   overlayKey: "Shift + Space",
   overlayBackground: "rgba(129, 139, 149, 0.15)",
   overlayBackgroundClose: true,
@@ -413,8 +416,7 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 14) {
     const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
-      | ItemCheckWidget
-      | undefined;
+      ItemCheckWidget | undefined;
     if (itemCheck) {
       itemCheck.wikiKey = (config as any).wikiKey;
       itemCheck.poedbKey = null;
@@ -434,8 +436,7 @@ export function upgradeConfig(_config: Config): Config {
     }
 
     const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
-      | ItemCheckWidget
-      | undefined;
+      ItemCheckWidget | undefined;
     if (itemCheck) {
       itemCheck.maps.profile = 1;
       for (const stat of itemCheck.maps.selectedStats ?? []) {
@@ -457,8 +458,7 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 16) {
     const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
-      | ItemCheckWidget
-      | undefined;
+      ItemCheckWidget | undefined;
     if (itemCheck) {
       itemCheck.hotkey = (config as any).itemCheckKey;
 
@@ -502,11 +502,15 @@ export function upgradeConfig(_config: Config): Config {
     config.configVersion = 21;
   }
 
-  const priceCheck = config.widgets.find(
-    (w) => w.wmType === "price-check",
-  ) as widget.PriceCheckWidget | undefined;
-  if (priceCheck && priceCheck.rememberCurrency === undefined) {
-    priceCheck.rememberCurrency = false;
+  const priceCheck = config.widgets.find((w) => w.wmType === "price-check") as
+    widget.PriceCheckWidget | undefined;
+  if (priceCheck) {
+    if (priceCheck.listingType === undefined) {
+      priceCheck.listingType = "securable";
+    }
+    if (priceCheck.defaultCurrency === undefined) {
+      priceCheck.defaultCurrency = null;
+    }
   }
 
   for (const widget of config.widgets) {
@@ -596,8 +600,7 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: v0.12.4 || poe0.3.0c
 
     const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
-      | ItemCheckWidget
-      | undefined;
+      ItemCheckWidget | undefined;
     if (itemCheck) {
       itemCheck.samePricedKey = null;
     }
@@ -608,8 +611,7 @@ export function upgradeConfig(_config: Config): Config {
     // NOTE: v0.12.7 || poe0.3.0c
 
     const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
-      | ItemCheckWidget
-      | undefined;
+      ItemCheckWidget | undefined;
     if (itemCheck) {
       itemCheck.samePricedType = "both";
     }
@@ -662,13 +664,7 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 31) {
     // NOTE: v0.15.0 || poe0.4.0k
-    const priceCheck = config.widgets.find(
-      (w) => w.wmType === "price-check",
-    ) as widget.PriceCheckWidget | undefined;
-    if (priceCheck) {
-      priceCheck.rememberListingType = false;
-    }
-
+    // rememberListingType was removed in favor of listingType (v41)
     config.configVersion = 31;
   }
 
@@ -686,9 +682,8 @@ export function upgradeConfig(_config: Config): Config {
 
   if (config.configVersion < 33) {
     // NOTE: v0.15.6 || poe0.5.2
-    const libraryWidget = config.widgets.find(
-      (w) => w.wmType === "library",
-    ) as LibraryWidget | undefined;
+    const libraryWidget = config.widgets.find((w) => w.wmType === "library") as
+      LibraryWidget | undefined;
     if (libraryWidget) {
       libraryWidget.selectedProfile = "chaos";
       libraryWidget.profiles.chaos!.modOpts.generation = true;
@@ -752,6 +747,17 @@ export function upgradeConfig(_config: Config): Config {
     // version so earlier rungs do not re-run. Do not reuse 40.
     config.configVersion = 40;
   }
+
+  if (config.configVersion < 41) {
+    // NOTE: upstream poe1.0.0 — FilterBlade hotkey
+    const itemCheck = config.widgets.find((w) => w.wmType === "item-check") as
+      ItemCheckWidget | undefined;
+    if (itemCheck && itemCheck.filterBladeKey === undefined) {
+      itemCheck.filterBladeKey = null;
+    }
+
+    config.configVersion = 41;
+  }
   /* eslint-enable */
 
   return config as unknown as Config;
@@ -793,6 +799,12 @@ function getConfigForHost(): HostConfig {
     actions.push({
       shortcut: itemCheck.craftOfExileKey,
       action: { type: "copy-item", target: "open-craft-of-exile" },
+    });
+  }
+  if (itemCheck.filterBladeKey) {
+    actions.push({
+      shortcut: itemCheck.filterBladeKey,
+      action: { type: "copy-item", target: "open-filterblade" },
     });
   }
   if (itemCheck.poedbKey) {

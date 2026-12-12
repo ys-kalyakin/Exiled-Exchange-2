@@ -1,14 +1,14 @@
 <template>
   <div
     v-if="active"
-    class="flex items-center gap-3 px-2 py-1 bg-gray-900 overflow-hidden pointer-events-none absolute bottom-0 left-0 right-0 z-10"
+    class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 flex items-center gap-3 overflow-hidden bg-gray-900 px-2 py-1"
   >
     <span
       v-for="chip of chips"
       :key="chip.id"
       class="flex items-center gap-1 whitespace-nowrap"
     >
-      <span class="bg-gray-400 text-gray-900 rounded px-1 font-poe">{{
+      <span class="font-poe rounded bg-gray-400 px-1 text-gray-900">{{
         chip.key
       }}</span>
       <span class="text-gray-400">{{ t(`:gamepad.${chip.labelKey}`) }}</span>

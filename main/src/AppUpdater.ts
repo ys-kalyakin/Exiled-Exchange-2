@@ -72,7 +72,11 @@ export class AppUpdater {
     autoUpdater.on("error", (err: Error) => {
       // the cause must reach the host log and the renderer settings UI
       this.logger.write(`error [AppUpdater] ${err.message}`);
-      this.info = { state: "error", checkedAt: Date.now(), message: err.message };
+      this.info = {
+        state: "error",
+        checkedAt: Date.now(),
+        message: err.message,
+      };
     });
     autoUpdater.on("update-downloaded", (info: { version: string }) => {
       this.info = { state: "update-downloaded", version: info.version };

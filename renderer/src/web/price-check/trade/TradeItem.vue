@@ -5,12 +5,12 @@
     @mouseenter="isHovered = true"
     @mouseleave="isHovered = false"
   >
-    <td class="px-2 whitespace-nowrap text-right tnum">
+    <td class="tnum whitespace-nowrap px-2 text-right">
       <div class="flex items-center justify-between">
         <!-- fixed slot keeps the icons of all rows on one vertical line;
              currencies without reserved art leave the slot empty -->
-        <span class="w-5 h-5 shrink-0">
-          <img v-if="currencyIcon" :src="currencyIcon" class="w-5 h-5" />
+        <span class="h-5 w-5 shrink-0">
+          <img v-if="currencyIcon" :src="currencyIcon" class="h-5 w-5" />
         </span>
         <span>
           <span
@@ -29,35 +29,35 @@
           >
           <span
             v-if="result.listedTimes > 2"
-            class="rounded px-1 text-gray-800 bg-gray-400 -mr-2"
+            class="-mr-2 rounded bg-gray-400 px-1 text-gray-800"
             ><span class="font-sans">×</span> {{ result.listedTimes }}</span
           ><i v-else-if="!result.hasNote" class="fas fa-question" />
         </span>
       </div>
     </td>
-    <td v-if="item.stackSize" class="px-2 text-right tnum">
+    <td v-if="item.stackSize" class="tnum px-2 text-right">
       {{ result.stackSize }}
     </td>
 
-    <td v-if="itemLevel" class="px-2 whitespace-nowrap text-right tnum">
+    <td v-if="itemLevel" class="tnum whitespace-nowrap px-2 text-right">
       {{ result.itemLevel }}
     </td>
     <td
       v-if="isGem || item.category === ItemCategory.UncutGem"
-      class="pl-2 whitespace-nowrap tnum"
+      class="tnum whitespace-nowrap pl-2"
     >
       {{ result.level }}
     </td>
-    <td v-if="isGem || grantsSkill" class="pl-2 whitespace-nowrap tnum">
+    <td v-if="isGem || grantsSkill" class="tnum whitespace-nowrap pl-2">
       {{ result.gemSockets }}
     </td>
     <td
       v-if="(quality && !quality.disabled) || isGem"
-      class="px-2 whitespace-nowrap text-blue-400 text-right tnum"
+      class="tnum whitespace-nowrap px-2 text-right text-blue-400"
     >
       {{ result.quality }}
     </td>
-    <td class="pr-2 pl-4 whitespace-nowrap">
+    <td class="whitespace-nowrap pl-4 pr-2">
       <div class="inline-flex items-center">
         <div
           class="account-status"
@@ -71,24 +71,24 @@
       </div>
       <span
         v-if="!showSeller && result.isMine"
-        class="rounded px-1 text-gray-800 bg-gray-400 ml-1"
+        class="ml-1 rounded bg-gray-400 px-1 text-gray-800"
         >{{ t("You") }}</span
       >
       <span
         v-if="!showSeller && result.inDemand"
-        class="rounded px-1 bg-yellow-500 text-black ml-1"
+        class="ml-1 rounded bg-yellow-500 px-1 text-black"
         >{{ t("in demand") }}</span
       >
       <span
         v-if="!showSeller && result.gone"
-        class="rounded border px-1 border-red-500 text-red-500 ml-1"
+        class="ml-1 rounded border border-red-500 px-1 text-red-500"
         >{{ t("Gone") }}</span
       >
     </td>
-    <td v-if="showSeller" class="px-2 whitespace-nowrap">
+    <td v-if="showSeller" class="whitespace-nowrap px-2">
       <span
         v-if="result.isMine"
-        class="rounded px-1 text-gray-800 bg-gray-400"
+        class="rounded bg-gray-400 px-1 text-gray-800"
         >{{ t("You") }}</span
       >
       <span v-else class="font-sans text-xs">{{
@@ -96,12 +96,12 @@
       }}</span>
       <span
         v-if="result.inDemand"
-        class="rounded px-1 bg-yellow-500 text-black ml-1"
+        class="ml-1 rounded bg-yellow-500 px-1 text-black"
         >{{ t("in demand") }}</span
       >
       <span
         v-if="!showSeller && result.gone"
-        class="rounded border-2 px-1 border-red-500 text-red-500 ml-1"
+        class="ml-1 rounded border-2 border-red-500 px-1 text-red-500"
         >{{ t("Gone") }}</span
       >
     </td>
@@ -262,9 +262,9 @@ export default defineComponent({
 
 <style lang="postcss">
 .tippy-box[data-theme~="item-tooltip"] {
-  @apply w-fit h-fit;
+  @apply h-fit w-fit;
   /* hiding box more */
-  @apply shadow-none bg-transparent;
+  @apply bg-transparent shadow-none;
 }
 
 div[data-tippy-root] .tippy-box[data-theme~="item-tooltip"] {
@@ -272,7 +272,7 @@ div[data-tippy-root] .tippy-box[data-theme~="item-tooltip"] {
 }
 
 .tippy-box[data-theme~="item-tooltip"] .tippy-content {
-  @apply p-0 w-fit h-fit;
+  @apply h-fit w-fit p-0;
 }
 
 .tippy-box[data-theme~="item-tooltip"] > .tippy-arrow::before {

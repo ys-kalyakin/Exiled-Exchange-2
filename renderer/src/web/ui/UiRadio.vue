@@ -58,6 +58,11 @@ export default defineComponent({
   @apply gap-x-1;
   align-items: center;
   text-align: left;
+
+  &:disabled,
+  &:disabled > i {
+    @apply text-gray-600;
+  }
 }
 
 .ring {

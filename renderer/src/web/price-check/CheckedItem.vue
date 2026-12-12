@@ -1,5 +1,5 @@
 <template>
-  <div v-if="noUniqueSelection" class="p-4 layout-column min-h-0">
+  <div v-if="noUniqueSelection" class="layout-column min-h-0 p-4">
     <filter-name :filters="itemFilters" :item="item" />
     <!-- <price-prediction v-if="showPredictedPrice" class="mb-4" :item="item" /> -->
     <!-- <price-trend v-else :item="item" :filters="itemFilters" /> -->
@@ -29,7 +29,7 @@
     />
     <div
       v-if="!doSearch"
-      class="flex justify-between items-center"
+      class="flex items-center justify-between"
       data-gp-row
       data-gp-section
     >
@@ -61,7 +61,7 @@
         <a
           href="https://poe.ninja/support"
           target="_blank"
-          class="bg-gray-900 px-1 rounded"
+          class="rounded bg-gray-900 px-1"
           >poe.ninja</a
         >
       </i18n-t>
@@ -160,11 +160,7 @@ export default defineComponent({
       (item, prevItem) => {
         performance.mark("checked-item-item-changed");
         const prevCurrency =
-          presets.value != null ? itemFilters.value.trade.currency : undefined;
-        const prevListingType =
-          presets.value != null
-            ? itemFilters.value.trade.listingType
-            : undefined;
+          presets.value != null ? itemFilters.value.trade.currency : null;
 
         presets.value = createPresets(item, {
           league: leagues.selectedId.value!,
@@ -176,15 +172,12 @@ export default defineComponent({
               AppConfig().realm === "pc-ggg") ||
             AppConfig().preferredTradeSite === "www",
           currency:
-            widget.value.rememberCurrency ||
-            (prevItem &&
-              item.info.namespace === prevItem.info.namespace &&
-              item.info.refName === prevItem.info.refName)
+            prevItem &&
+            item.info.namespace === prevItem.info.namespace &&
+            item.info.refName === prevItem.info.refName
               ? prevCurrency
-              : undefined,
-          listingType: widget.value.rememberListingType
-            ? (prevListingType ?? widget.value.lastListingType)
-            : undefined,
+              : widget.value.defaultCurrency,
+          listingType: widget.value.listingType,
           defaultAllSelected: widget.value.defaultAllSelected,
           rarityFilter: widget.value.rarityFilter,
         });
@@ -197,11 +190,11 @@ export default defineComponent({
         } else {
           doSearch.value = Boolean(
             item.rarity === ItemRarity.Unique ||
-              item.category === ItemCategory.SanctumRelic ||
-              item.category === ItemCategory.Charm ||
-              !CATEGORY_TO_TRADE_ID.has(item.category!) ||
-              item.isUnidentified ||
-              item.isVeiled,
+            item.category === ItemCategory.SanctumRelic ||
+            item.category === ItemCategory.Charm ||
+            !CATEGORY_TO_TRADE_ID.has(item.category!) ||
+            item.isUnidentified ||
+            item.isVeiled,
           );
         }
 
@@ -217,21 +210,6 @@ export default defineComponent({
         performance.mark("checked-item-switch-item-end");
       },
       { immediate: true, deep: true },
-    );
-
-    // keep the user's listing type choice across restarts (#1007);
-    // bulk searches force "online", that choice is not the user's
-    watch(
-      () => itemFilters.value.trade.listingType,
-      (listingType) => {
-        if (
-          widget.value.rememberListingType &&
-          tradeAPI.value === "trade" &&
-          listingType
-        ) {
-          widget.value.lastListingType = listingType;
-        }
-      },
     );
 
     watch(

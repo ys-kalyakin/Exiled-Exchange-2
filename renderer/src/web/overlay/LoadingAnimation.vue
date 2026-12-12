@@ -5,7 +5,7 @@
   >
     <div :class="$style.widget" v-if="show || overlayWaiting">
       <div :class="$style.box">
-        <div class="py-2 px-4">
+        <div class="px-4 py-2">
           <div class="text-base">Exiled Exchange 2</div>
           <i18n-t v-if="overlayWaiting" keypath="overlay_waiting" tag="p">
             <span>{{ AppConfig().windowTitle }}</span>

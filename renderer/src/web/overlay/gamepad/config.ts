@@ -43,8 +43,7 @@ export function upgradeGamepadConfig(config: {
   }
 
   const priceCheck = config.widgets.find((w) => w.wmType === "price-check") as
-    | Record<string, unknown>
-    | undefined;
+    Record<string, unknown> | undefined;
   if (priceCheck && priceCheck.gamepadHotkey === undefined) {
     priceCheck.gamepadHotkey = "R3 + RT";
   }
@@ -54,8 +53,7 @@ export function upgradeGamepadConfig(config: {
 
   for (const wmType of ["item-check"]) {
     const widget = config.widgets.find((w) => w.wmType === wmType) as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     if (widget && widget.gamepadHotkey === undefined) {
       widget.gamepadHotkey = null;
     }

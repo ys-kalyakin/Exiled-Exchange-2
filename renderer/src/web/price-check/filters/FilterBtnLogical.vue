@@ -15,7 +15,7 @@
     >
       <span :class="$style.check" />
     </span>
-    <img v-if="img" :src="img" class="w-5 h-5" />
+    <img v-if="img" :src="img" class="h-5 w-5" />
     <span class="pl-1">{{ t(text) }}</span>
     <i
       v-if="collapse"

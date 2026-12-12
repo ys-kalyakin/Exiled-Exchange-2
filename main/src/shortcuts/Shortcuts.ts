@@ -10,10 +10,7 @@ import {
 import { typeInChat, stashSearch } from "./text-box";
 import { WidgetAreaTracker } from "../windowing/WidgetAreaTracker";
 import { HostClipboard } from "./HostClipboard";
-import type {
-  ShortcutAction,
-  IpcEventPayload,
-} from "../../../ipc/types";
+import type { ShortcutAction, IpcEventPayload } from "../../../ipc/types";
 import type { Logger } from "../RemoteLogger";
 import type { OverlayWindow } from "../windowing/OverlayWindow";
 import type { GameWindow } from "../windowing/GameWindow";
@@ -286,17 +283,6 @@ export class Shortcuts {
     this.clipboard.updateOptions(restoreClipboard);
     this.updateHookState();
 
-    const copyItemShortcut = mergeTwoHotkeys(
-      "Ctrl + C",
-      this.gameConfig.showModsKey,
-    );
-    if (copyItemShortcut !== "Ctrl + C") {
-      actions.push({
-        shortcut: copyItemShortcut,
-        action: { type: "test-only" },
-      });
-    }
-
     const allShortcuts = new Set([
       "Ctrl + C",
       "Ctrl + V",
@@ -309,7 +295,6 @@ export class Shortcuts {
       "ArrowUp",
       "ArrowRight",
       "ArrowLeft",
-      copyItemShortcut,
     ]);
 
     for (const action of actions) {
@@ -603,6 +588,8 @@ function pressKeysToCopyItemText(
   showModsKey: string,
 ) {
   const injector = getInjector();
+  showModsKey = "Ctrl";
+
   let keys = mergeTwoHotkeys("Ctrl + C", showModsKey).split(" + ");
   keys = keys.filter((key) => key !== "C");
   if (process.platform !== "darwin") {

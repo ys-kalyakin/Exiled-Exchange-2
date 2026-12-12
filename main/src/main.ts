@@ -258,7 +258,9 @@ let tray: AppTray;
         });
         await startupStep("overlay-page", () => {
           // TODO: move up (currently crashes)
-          logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`);
+          logger.write(
+            `info ${os.type()} ${os.release} / v${app.getVersion()}`,
+          );
           // dependent on the server result: skipped when the server failed
           if (port !== undefined) {
             overlay.loadAppPage(port);

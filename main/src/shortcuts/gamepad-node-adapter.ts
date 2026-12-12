@@ -7,10 +7,7 @@
  * down/up events feed the existing modifier-first arbitration.
  */
 import type { GamepadManager, GamepadState } from "gamepad-node";
-import {
-  parseGamepadCombos,
-  type GamepadCombo,
-} from "./gamepad-forward";
+import { parseGamepadCombos, type GamepadCombo } from "./gamepad-forward";
 
 // SDL standard logical button index -> the app's button names. Index 16
 // (guide) is intentionally ignored.
@@ -156,7 +153,9 @@ export function pollGamepad(
   for (const combo of input.combos.values()) {
     const buttons = [combo.modifier, ...combo.actionKeys];
     if (
-      buttons.every((button) => state.held.has(button) || pressedNow.has(button))
+      buttons.every(
+        (button) => state.held.has(button) || pressedNow.has(button),
+      )
     ) {
       if (pressedNow.has(combo.modifier)) modifierFirst.add(combo.modifier);
     }
@@ -337,10 +336,7 @@ if (import.meta.vitest) {
     const controller = pad("8BitDo Pro 2", ["A"]);
     const joystick = pad("Keyboard Joystick", ["B"]);
     expect(
-      selectGamepad(
-        [joystick, controller],
-        [{ name: "8BitDo Pro 2" }],
-      )?.id,
+      selectGamepad([joystick, controller], [{ name: "8BitDo Pro 2" }])?.id,
     ).toBe("8BitDo Pro 2");
 
     const state = createGamepadPollState();
@@ -349,7 +345,11 @@ if (import.meta.vitest) {
       [joystick, controller],
       [{ name: "8BitDo Pro 2" }],
     );
-    expect(events).toContainEqual({ kind: "button", button: "A", phase: "down" });
+    expect(events).toContainEqual({
+      kind: "button",
+      button: "A",
+      phase: "down",
+    });
     expect(events).not.toContainEqual({
       kind: "button",
       button: "B",
@@ -361,7 +361,11 @@ if (import.meta.vitest) {
     const state = createGamepadPollState();
     const events = poll(state, [pad("Keyboard Joystick", ["A"])]);
     expect(events).toContainEqual({ kind: "status", state: "connected" });
-    expect(events).toContainEqual({ kind: "button", button: "A", phase: "down" });
+    expect(events).toContainEqual({
+      kind: "button",
+      button: "A",
+      phase: "down",
+    });
   });
 
   it("reports unavailable for a recognized controller that cannot be opened", () => {
@@ -386,7 +390,11 @@ if (import.meta.vitest) {
 
     poll(state, [pad("Pad", ["R3"])], [], combos);
     const down = poll(state, [pad("Pad", ["R3", "RT"])], [], combos);
-    expect(down).toContainEqual({ kind: "button", button: "RT", phase: "down" });
+    expect(down).toContainEqual({
+      kind: "button",
+      button: "RT",
+      phase: "down",
+    });
     expect(down).toContainEqual({
       kind: "combo",
       combo: "R3 + RT",
@@ -426,8 +434,16 @@ if (import.meta.vitest) {
     poll(state, [pad("Pad", ["R3", "RT"], [0.9, 0.2])], [], combos);
 
     const events = poll(state, [], [], combos);
-    expect(events).toContainEqual({ kind: "button", button: "R3", phase: "up" });
-    expect(events).toContainEqual({ kind: "button", button: "RT", phase: "up" });
+    expect(events).toContainEqual({
+      kind: "button",
+      button: "R3",
+      phase: "up",
+    });
+    expect(events).toContainEqual({
+      kind: "button",
+      button: "RT",
+      phase: "up",
+    });
     expect(events).toContainEqual({ kind: "axis", x: 0, y: 0 });
     expect(events).toContainEqual({ kind: "status", state: "disconnected" });
     expect(events).not.toContainEqual({
@@ -443,6 +459,8 @@ if (import.meta.vitest) {
     expect(first).toContainEqual({ kind: "axis", x: 0.5, y: -0.25 });
 
     const second = poll(state, [pad("Pad", [], [0.5, -0.25])]);
-    expect(second).not.toContainEqual(expect.objectContaining({ kind: "axis" }));
+    expect(second).not.toContainEqual(
+      expect.objectContaining({ kind: "axis" }),
+    );
   });
 }

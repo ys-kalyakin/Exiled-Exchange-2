@@ -42,9 +42,9 @@
     <GamepadComboInput
       v-if="schema.gamepad"
       v-model="schema.gamepad.value"
-      class="w-28 ml-4"
+      class="ml-4 w-28"
     />
-    <div v-else class="w-28 ml-4" />
+    <div v-else class="ml-4 w-28" />
   </div>
 </template>
 

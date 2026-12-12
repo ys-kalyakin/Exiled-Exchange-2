@@ -150,7 +150,7 @@ describe("rarity filter", () => {
 
       const res = createFilters(item, createTestCreateOptions());
 
-      expect(res.rarity).toEqual({ value: expectedValue });
+      expect(res.rarity).toEqual({ value: expectedValue, disabled: false });
     },
   );
 
@@ -167,7 +167,7 @@ describe("rarity filter", () => {
         rarityFilter: "nonunique",
       });
 
-      expect(res.rarity).toEqual({ value: "nonunique" });
+      expect(res.rarity).toEqual({ value: "nonunique", disabled: false });
     },
   );
 
@@ -200,7 +200,7 @@ describe("rarity filter", () => {
       rarityFilter: "nonunique",
     });
 
-    expect(res.rarity).toEqual({ value: "magic" });
+    expect(res.rarity).toEqual({ value: "magic", disabled: true });
   });
 
   it("should force magic on adorned jewels in off mode", () => {
@@ -215,7 +215,11 @@ describe("rarity filter", () => {
       rarityFilter: "off",
     });
 
-    expect(res.rarity).toEqual({ value: "magic", locked: true });
+    expect(res.rarity).toEqual({
+      value: "magic",
+      locked: true,
+      disabled: false,
+    });
   });
 
   it("should keep nonunique for magic tablets in match mode", () => {
@@ -227,6 +231,6 @@ describe("rarity filter", () => {
 
     const res = createFilters(item, createTestCreateOptions());
 
-    expect(res.rarity).toEqual({ value: "nonunique" });
+    expect(res.rarity).toEqual({ value: "nonunique", disabled: false });
   });
 });

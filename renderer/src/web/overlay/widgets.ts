@@ -50,21 +50,14 @@ export interface PriceCheckWidget extends Widget {
   showCursor: boolean;
   requestPricePrediction: boolean;
   builtinBrowser: boolean;
-  rememberCurrency: boolean;
   defaultAllSelected: boolean;
   rarityFilter: "match" | "nonunique" | "off";
   itemHoverTooltip: "off" | "keybind" | "always";
   alwaysShowTier: boolean;
   coreCurrency: "exalted" | "chaos";
   currencyVolume: "none" | "value" | "item" | "both";
-  rememberListingType: boolean;
-  // fork: kept in the config file so the choice survives a restart (#1007)
-  lastListingType?:
-    | "any"
-    | "online"
-    | "securable"
-    | "available"
-    | "onlineleague";
+  defaultCurrency: string | null;
+  listingType: "online" | "any" | "available" | "securable" | "onlineleague";
   initialDelay: number;
   savedAugments: {
     [key: string]: Array<string | null>;

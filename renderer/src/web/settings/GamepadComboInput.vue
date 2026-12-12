@@ -6,7 +6,7 @@
       :title="t('settings.gamepad.combo_hint')"
     />
     <button
-      class="rounded bg-gray-900 px-1 text-center font-poe w-full whitespace-nowrap"
+      class="font-poe w-full whitespace-nowrap rounded bg-gray-900 px-1 text-center"
       :class="{
         'text-red-400': !modelValue && !capturing,
         'text-orange-400': capturing,
@@ -22,7 +22,7 @@
     </button>
     <button
       v-if="modelValue && !capturing"
-      class="text-gray-400 px-1 leading-none"
+      class="px-1 leading-none text-gray-400"
       :title="t('settings.clear_hotkey')"
       @click="clear"
     >

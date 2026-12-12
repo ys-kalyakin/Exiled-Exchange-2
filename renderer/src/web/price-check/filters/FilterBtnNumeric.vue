@@ -206,7 +206,7 @@ export default defineComponent({
   &:hover,
   &:focus {
     @apply bg-[color:var(--ee-surface-sunk)];
-    @apply -my-px border-t border-b border-[color:var(--ee-border-strong)];
+    @apply -my-px border-b border-t border-[color:var(--ee-border-strong)];
   }
 
   &::placeholder {

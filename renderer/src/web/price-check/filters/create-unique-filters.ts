@@ -6,29 +6,21 @@ import {
   FiltersCreationContext,
 } from "./create-stat-filters";
 import { propToFilter } from "./pseudo/item-property";
-import { createFilters } from "./create-item-filters";
+import {
+  createFilters,
+  CreateOptions as CreateFiltersOptions,
+} from "./create-item-filters";
 
 export const PRESET_UNIQUES = new Set(["Mageblood"]);
 
+type CreatePresetsOptions = Omit<CreateFiltersOptions, "exact"> & {
+  searchStatRange: number;
+  rarityFilter: "match" | "nonunique" | "off";
+};
+
 export function createUniquePresets(
   item: ParsedItem,
-  opts: {
-    league: string;
-    currency: string | undefined;
-    listingType:
-      | "securable"
-      | "any"
-      | "online"
-      | "available"
-      | "onlineleague"
-      | undefined;
-    collapseListings: "app" | "api";
-    activateStockFilter: boolean;
-    searchStatRange: number;
-    useEn: boolean;
-    defaultAllSelected: boolean;
-    rarityFilter: "match" | "nonunique" | "off";
-  },
+  opts: CreatePresetsOptions,
 ): {
   presets: FilterPreset[];
   active: string;

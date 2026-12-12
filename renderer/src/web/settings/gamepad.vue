@@ -16,48 +16,48 @@
     }}</ui-checkbox>
 
     <div class="mb-4">
-      <div class="flex-1 mb-1">{{ t(":gamepad.repeat_delay") }}</div>
-      <div class="flex gap-1 items-center">
+      <div class="mb-1 flex-1">{{ t(":gamepad.repeat_delay") }}</div>
+      <div class="flex items-center gap-1">
         <input
           v-model.number="repeatDelay"
           type="number"
           min="0"
           step="10"
-          class="rounded bg-gray-900 px-1 block w-20 font-poe text-center"
+          class="font-poe block w-20 rounded bg-gray-900 px-1 text-center"
         />
         <span>ms</span>
       </div>
     </div>
     <div class="mb-4">
-      <div class="flex-1 mb-1">{{ t(":gamepad.repeat_interval") }}</div>
-      <div class="flex gap-1 items-center">
+      <div class="mb-1 flex-1">{{ t(":gamepad.repeat_interval") }}</div>
+      <div class="flex items-center gap-1">
         <input
           v-model.number="repeatInterval"
           type="number"
           min="10"
           step="10"
-          class="rounded bg-gray-900 px-1 block w-20 font-poe text-center"
+          class="font-poe block w-20 rounded bg-gray-900 px-1 text-center"
         />
         <span>ms</span>
       </div>
     </div>
     <div class="mb-8">
-      <div class="flex-1 mb-1">{{ t(":gamepad.stick_dead_zone") }}</div>
+      <div class="mb-1 flex-1">{{ t(":gamepad.stick_dead_zone") }}</div>
       <input
         v-model.number="stickDeadZone"
         type="number"
         min="0"
         max="1"
         step="0.05"
-        class="rounded bg-gray-900 px-1 block w-20 font-poe text-center"
+        class="font-poe block w-20 rounded bg-gray-900 px-1 text-center"
       />
     </div>
 
     <div class="mb-1">{{ t(":gamepad.button_assignments") }}</div>
-    <div class="flex flex-col gap-1 pl-2 mb-4">
+    <div class="mb-4 flex flex-col gap-1 pl-2">
       <div v-for="button of buttons" :key="button" class="flex items-center">
-        <label class="flex-1 font-poe">{{ button }}</label>
-        <select v-model="models[button]" class="p-1 rounded bg-gray-700 w-52">
+        <label class="font-poe flex-1">{{ button }}</label>
+        <select v-model="models[button]" class="w-52 rounded bg-gray-700 p-1">
           <option
             v-for="opt of optionsFor(button)"
             :key="opt.id"

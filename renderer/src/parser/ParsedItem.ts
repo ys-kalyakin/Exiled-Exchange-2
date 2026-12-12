@@ -79,6 +79,7 @@ export interface ParsedItem {
   augmentSockets?: {
     empty: number;
     current: number;
+    available: number;
     normal: number;
     augments: Array<EditorItem | null>;
   };
@@ -89,7 +90,7 @@ export interface ParsedItem {
   };
   stackSize?: { value: number; max: number };
   isUnidentified: boolean;
-  isCorrupted: boolean;
+  isCorrupted?: { twice?: boolean };
   isUnmodifiable?: boolean;
   isMirrored?: boolean;
   isSanctified?: boolean;
@@ -129,7 +130,7 @@ export function createVirtualItem(
   return {
     ...props,
     isUnidentified: props.isUnidentified ?? false,
-    isCorrupted: props.isCorrupted ?? false,
+    isCorrupted: props.isCorrupted,
     newMods: props.newMods ?? [],
     statsByType: props.statsByType ?? [],
     unknownModifiers: props.unknownModifiers ?? [],
