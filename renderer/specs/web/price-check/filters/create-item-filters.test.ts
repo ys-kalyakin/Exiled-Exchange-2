@@ -203,6 +203,20 @@ describe("rarity filter", () => {
     expect(res.rarity).toEqual({ value: "magic", disabled: true });
   });
 
+  it("should keep magic enabled for exact magic in match mode", () => {
+    const item: ParsedItem = {
+      ...createTestItem(),
+      rarity: ItemRarity.Magic,
+    };
+
+    const res = createFilters(item, {
+      ...createTestCreateOptions(),
+      exact: true,
+    });
+
+    expect(res.rarity).toEqual({ value: "magic", disabled: false });
+  });
+
   it("should force magic on adorned jewels in off mode", () => {
     const item: ParsedItem = {
       ...createTestItem(),

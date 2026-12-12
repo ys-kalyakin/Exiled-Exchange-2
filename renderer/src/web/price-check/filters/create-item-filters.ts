@@ -292,6 +292,7 @@ export function createFilters(
     // fork: rarity constraint disabled in settings
   } else if (
     opts.exact &&
+    opts.rarityFilter !== "match" &&
     item.rarity === ItemRarity.Magic &&
     !CONSUMABLE_CRAFTABLE_ITEM.has(item.category!) &&
     !MAGIC_ONLY_OR_UNIQUE_ITEM.has(item.category!)
